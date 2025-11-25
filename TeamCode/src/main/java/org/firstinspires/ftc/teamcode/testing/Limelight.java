@@ -5,7 +5,7 @@ import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 
-@TeleOp(name = "Limelight Test",  group = "Test")
+@TeleOp(name = "Limelight",  group = "Test")
 public class Limelight extends OpMode {
     private Limelight3A limelight3A;
 
