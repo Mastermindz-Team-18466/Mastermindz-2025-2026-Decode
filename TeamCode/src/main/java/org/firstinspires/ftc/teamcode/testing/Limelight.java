@@ -15,7 +15,6 @@ public class Limelight extends OpMode {
         limelight3A.pipelineSwitch(0);
 
     }
-
     @Override
     public void start() {
         limelight3A.start();
