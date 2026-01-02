@@ -39,6 +39,9 @@ public class Shooter extends OpMode {
 
     boolean auto_hold = false;
 
+    boolean auto_shoot = false;
+
+
 
     @Override
     public void init() {
@@ -77,8 +80,8 @@ public class Shooter extends OpMode {
 
         if (currentGamepad1.triangle && !previousGamepad1.triangle) {
             double tps = target * top_shooter.getMotorType().getTicksPerRev() / 60.0;
-            top_shooter.setVelocity(tps);
-            bottom_shooter.setVelocity(tps);
+            top_shooter.setVelocity(-tps);
+            bottom_shooter.setVelocity(-tps);
         }
 
         if (currentGamepad1.square && !previousGamepad1.square) {
@@ -89,10 +92,16 @@ public class Shooter extends OpMode {
             }
         }
 
-        if ((top_shooter.getVelocity(AngleUnit.DEGREES) / 6 + 1) > target && (top_shooter.getVelocity(AngleUnit.DEGREES) / 6 - 1) < target) {
-            transfer.setPower(-1);
-        } else {
-            transfer.setPower(0);
+        if (currentGamepad1.circle && !previousGamepad1.circle) {
+            auto_shoot = !auto_shoot;
+        }
+
+        if (auto_shoot) {
+            if ((top_shooter.getVelocity(AngleUnit.DEGREES) / 6 + 1) > -target && (top_shooter.getVelocity(AngleUnit.DEGREES) / 6 - 1) < -target) {
+                transfer.setPower(-1);
+            } else {
+                transfer.setPower(0);
+            }
         }
 
         if (currentGamepad1.dpad_left && !previousGamepad1.dpad_left) {

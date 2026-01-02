@@ -24,33 +24,25 @@ public class Swerve extends OpMode {
     private Servo swerve;
     Gamepad currentGamepad1 = new Gamepad();
     Gamepad previousGamepad1 = new Gamepad();
-    double target = 0;
+    public static String servoName = "flSteer";
+    public static String motorName = "flDrive";
+    public static double servoTarget = 0;
+    public static double motorTarget = 0;
 
     @Override
     public void init() {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
 
-        swerve_motor = hardwareMap.get(DcMotorEx.class, "swerve1m");
-        swerve = hardwareMap.get(Servo.class, "swerve1s");
+        swerve_motor = hardwareMap.get(DcMotorEx.class, motorName);
+        swerve = hardwareMap.get(Servo.class, servoName);
     }
 
     @Override
     public void loop() {
-        previousGamepad1.copy(currentGamepad1);
-        currentGamepad1.copy(gamepad1);
+        swerve.setPosition(servoTarget);
+        swerve_motor.setPower(motorTarget);
 
-        if (currentGamepad1.dpad_left && !previousGamepad1.dpad_left) {
-            target -= 0.05;
-        }
-
-        if (currentGamepad1.dpad_right && !previousGamepad1.dpad_right) {
-            target += 0.05;
-        }
-
-        swerve.setPosition(target);
-        swerve_motor.setPower(gamepad1.right_stick_x);
-
-        telemetry.addData("Target: ", target);
+        telemetry.addData("Target: ", servoTarget);
         telemetry.update();
     }
 }
