@@ -31,19 +31,30 @@ public class RTPAxon {
     private double targetRotation;
 
     // PID controller coefficients and state
-    private double kP;
-    private double kI;
-    private double kD;
+    private double kP = 0.015;
+    private double kI = 0;
+    private double kD = 0.0005;
     private double integralSum;
     private double lastError;
     private double maxIntegralSum;
+    private double lastAngleForD = 0;
     private ElapsedTime pidTimer;
+    private final double filteredAngle = 0;   // filtered encoder angle
+    private double prevFilteredAngle = 0;
+    private final double alphaLow = 0.3;      // low-pass smoothing factor (0-1)
+    private final double alphaHigh = 0.7;     // high-pass smoothing factor (0-1)
 
     // Initialization and debug fields
     public double STARTPOS;
     public int ntry = 0;
     public int cliffs = 0;
     public double homeAngle;
+    public double kFF = 0.12, val = 5;
+    public double kalmanAngle = 0;
+    public double kalmanP = 1;
+    public double kalmanQ = 0.05;
+    public double kalmanR = 1;
+    public boolean kalmanInitalized = false;
 
     // Direction enum for servo
     public enum Direction {
@@ -54,19 +65,56 @@ public class RTPAxon {
     // region constructors
 
     // Basic constructor, defaults to FORWARD direction
-    public RTPAxon(CRServo servo, AnalogInput encoder) {
+    public RTPAxon(CRServo servo, AnalogInput encoder, double kFF, double val) {
         rtp = true;
         this.servo = servo;
         servoEncoder = encoder;
+        this.kFF = kFF;
+        this.val = val;
         direction = Direction.FORWARD;
+
         initialize();
     }
 
     // Constructor with explicit direction
     public RTPAxon(CRServo servo, AnalogInput encoder, Direction direction) {
-        this(servo, encoder);
+        this.servo = servo;
+        servoEncoder = encoder;
         this.direction = direction;
         initialize();
+    }
+
+    /**
+     * Simple bandpass filter: combines high-pass and low-pass.
+     * @param raw The raw encoder angle
+     * @return filtered angle
+     */
+
+    public void setKalman(double Q, double R) {
+        kalmanQ = Q;
+        kalmanR = R;
+    }
+
+    private double kalmanFilter(double measuredAngle) {
+        if (!kalmanInitalized) {
+            kalmanAngle = measuredAngle;
+            kalmanInitalized = true;
+        }
+
+        double K = kalmanP / (kalmanP + kalmanR);
+        kalmanAngle = kalmanAngle + K * (measuredAngle - kalmanAngle);
+        kalmanP = (1 - K) * kalmanP + kalmanQ;
+
+        return kalmanAngle;
+    }
+    private double bandpassFilter(double raw) {
+        // High-pass: remove slow drift
+        double highPassed = alphaHigh * (prevFilteredAngle + raw - previousAngle);
+        // Low-pass: smooth high-frequency noise
+        double lowPassed = alphaLow * raw + (1 - alphaLow) * highPassed;
+
+        prevFilteredAngle = lowPassed;
+        return lowPassed;
     }
 
     // Initialization logic for servo and encoder
@@ -95,16 +143,16 @@ public class RTPAxon {
         homeAngle = previousAngle;
 
         // Default PID coefficients
-        kP = 0.01;
+        kP = 0.015;
         kI = 0;
-        kD = 0;
+        kD = 0.0005;
         integralSum = 0.0;
         lastError = 0.0;
         maxIntegralSum = 100.0;
         pidTimer = new ElapsedTime();
         pidTimer.reset();
 
-        maxPower = 1;
+        maxPower = 0.3;
         cliffs = 0;
     }
     // endregion
@@ -230,7 +278,17 @@ public class RTPAxon {
     // Get current angle from encoder (in degrees)
     public double getCurrentAngle() {
         if (servoEncoder == null) return 0;
-        return (servoEncoder.getVoltage() / 3.3) * (direction.equals(Direction.REVERSE) ? -360 : 360);
+        double rawAngle = (servoEncoder.getVoltage() / 3.3) * (direction.equals(Direction.REVERSE) ? -360 : 360);
+        double unwrapped = rawAngle;
+
+        double delta = rawAngle - previousAngle;
+        if (delta > 180) {
+            unwrapped -= 360;
+        } else if (delta < -180) {
+            unwrapped += 360;
+        }
+
+        return kalmanFilter(unwrapped);
     }
 
     // Check if servo is at target (default tolerance)
@@ -267,7 +325,6 @@ public class RTPAxon {
         double currentAngle = getCurrentAngle();
         double angleDifference = currentAngle - previousAngle;
 
-        // Handle wraparound at 0/360 degrees
         if (angleDifference > 180) {
             angleDifference -= 360;
             cliffs--;
@@ -276,7 +333,6 @@ public class RTPAxon {
             cliffs++;
         }
 
-        // Update total rotation with wraparound correction
         totalRotation = currentAngle - homeAngle + cliffs * 360;
         previousAngle = currentAngle;
 
@@ -284,15 +340,11 @@ public class RTPAxon {
 
         double dt = pidTimer.seconds();
         pidTimer.reset();
-
-        // Ignore unreasonable dt values
-        if (dt < 0.001 || dt > 1.0) {
-            return;
-        }
+        if (dt < 0.001 || dt > 1.0) return;
 
         double error = targetRotation - totalRotation;
 
-        // PID integral calculation with clamping
+        // --- Integral calculation with clamping ---
         integralSum += error * dt;
         integralSum = Math.max(-maxIntegralSum, Math.min(maxIntegralSum, integralSum));
 
@@ -302,25 +354,27 @@ public class RTPAxon {
             integralSum *= 0.95;
         }
 
-        // PID derivative calculation
-        double derivative = (error - lastError) / dt;
+        // Derivative
+        double derivative = (currentAngle - lastAngleForD) / dt;
+        lastAngleForD = currentAngle;
+
         lastError = error;
 
-        // PID output calculation
-        double pTerm = kP * error;
+        // --- ERROR-SCALED P ---
+        // Scale P based on error magnitude (tanh for smooth scaling)
+        double scale = Math.tanh(Math.abs(error) / val); // adjust 10.0 as needed
+        double effectiveP = kP * scale;
+
+        double feedforward = kFF * scale * Math.signum(error);
+
+        // PID output
+        double pTerm = effectiveP * error;
         double iTerm = kI * integralSum;
-        double dTerm = kD * derivative;
+        double dTerm = -kD * derivative;
 
-        double output = pTerm + iTerm + dTerm;
+        double output = pTerm + iTerm + dTerm + feedforward;
 
-        // Deadzone for output
-        final double DEADZONE = 0.5;
-        if (Math.abs(error) > DEADZONE) {
-            double power = Math.min(maxPower, Math.abs(output)) * Math.signum(output);
-            setPower(power);
-        } else {
-            setPower(0);
-        }
+        servo.setPower(Math.max(-maxPower, Math.min(maxPower, output)));
     }
 
     // Log current state for telemetry/debug

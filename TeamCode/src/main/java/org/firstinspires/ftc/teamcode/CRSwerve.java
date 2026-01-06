@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode;
 
 import com.acmerobotics.dashboard.config.Config;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.AnalogInput;
@@ -11,6 +12,7 @@ import org.firstinspires.ftc.teamcode.subsystems.RTPAxon;
 
 @TeleOp(name = "CR Swerve", group = "test")
 @Config
+@Disabled
 public class CRSwerve extends OpMode {
 
     DcMotorEx flDrive, frDrive, blDrive, brDrive;
@@ -18,11 +20,10 @@ public class CRSwerve extends OpMode {
     AnalogInput flEncoder, frEncoder, blEncoder, brEncoder;
     RTPAxon flRTP, frRTP, blRTP, brRTP;
 
-    final double TRACK_WIDTH = 17.0;
-    final double WHEEL_BASE = 17.0;
-    final double R = Math.hypot(TRACK_WIDTH, WHEEL_BASE);
     final double STICK_DEAD = 0.08;
     final double MOTOR_MIN = 0.25;
+
+    double flRot, frRot, blRot, brRot;
 
     @Override
     public void init() {
@@ -32,8 +33,8 @@ public class CRSwerve extends OpMode {
         blDrive = hardwareMap.get(DcMotorEx.class, "blDrive");
         brDrive = hardwareMap.get(DcMotorEx.class, "brDrive");
 
-        blDrive.setDirection(DcMotorSimple.Direction.REVERSE);
         brDrive.setDirection(DcMotorSimple.Direction.REVERSE);
+        frDrive.setDirection(DcMotorSimple.Direction.REVERSE);
 
         DcMotorEx[] drives = {flDrive, frDrive, blDrive, brDrive};
         for (DcMotorEx d : drives) {
@@ -51,10 +52,15 @@ public class CRSwerve extends OpMode {
         blEncoder = hardwareMap.get(AnalogInput.class, "BL");
         brEncoder = hardwareMap.get(AnalogInput.class, "BR");
 
-        flRTP = new RTPAxon(flSteer, flEncoder);
-        frRTP = new RTPAxon(frSteer, frEncoder);
-        blRTP = new RTPAxon(blSteer, blEncoder);
-        brRTP = new RTPAxon(brSteer, brEncoder);
+        flRTP = new RTPAxon(flSteer, flEncoder, 0.12, 5);
+        frRTP = new RTPAxon(frSteer, frEncoder, 0.12, 5);
+        blRTP = new RTPAxon(blSteer, blEncoder, 0.12, 5);
+        brRTP = new RTPAxon(brSteer, brEncoder, 0.12, 5);
+
+        flRot = frRot = blRot = brRot = 0;
+
+        telemetry.addLine("CR Swerve Initialized");
+        telemetry.update();
     }
 
     @Override
@@ -66,29 +72,41 @@ public class CRSwerve extends OpMode {
 
         double translMag = Math.hypot(xInput, yInput);
         double translAngleRad = Math.atan2(yInput, xInput);
-
         double translAngleDeg = Math.toDegrees(translAngleRad);
-        flRTP.setTargetRotation(translAngleDeg);
-        frRTP.setTargetRotation(translAngleDeg);
-        blRTP.setTargetRotation(translAngleDeg);
-        brRTP.setTargetRotation(translAngleDeg);
+
+        double trigger = gamepad1.right_trigger;
+        double basePower = trigger > 0 ? trigger * (1.0 - MOTOR_MIN) + MOTOR_MIN : 0.0;
+
+        if (translMag > 0) {
+            flRot = computeRotation(flRot, translAngleDeg);
+            frRot = computeRotation(frRot, translAngleDeg);
+            blRot = computeRotation(blRot, translAngleDeg);
+            brRot = computeRotation(brRot, translAngleDeg);
+        }
+
+        flRTP.setTargetRotation(flRot);
+        frRTP.setTargetRotation(frRot);
+        blRTP.setTargetRotation(blRot);
+        brRTP.setTargetRotation(brRot);
 
         flRTP.update();
         frRTP.update();
         blRTP.update();
         brRTP.update();
 
-        double trigger = gamepad1.right_trigger;
-        double basePower = trigger > 0 ? trigger * (1.0 - MOTOR_MIN) + MOTOR_MIN : 0.0;
-
         double sinT = Math.sin(translAngleRad);
         double cosT = Math.cos(translAngleRad);
-        double rotScale = rx * 0.5;
+        double rotScale = rx * 2;
 
-        double flPower = basePower + rotScale * ( cosT + sinT );
-        double frPower = basePower - rotScale * ( cosT - sinT );
-        double blPower = basePower + rotScale * ( cosT - sinT );
-        double brPower = basePower - rotScale * ( cosT + sinT );
+        double flPower = basePower + rotScale * (cosT + sinT);
+        double frPower = basePower - rotScale * (cosT - sinT);
+        double blPower = basePower + rotScale * (cosT - sinT);
+        double brPower = basePower - rotScale * (cosT + sinT);
+
+        if (Math.abs(shortestDelta(flRot, translAngleDeg)) > 90) flPower *= -1;
+        if (Math.abs(shortestDelta(frRot, translAngleDeg)) > 90) frPower *= -1;
+        if (Math.abs(shortestDelta(blRot, translAngleDeg)) > 90) blPower *= -1;
+        if (Math.abs(shortestDelta(brRot, translAngleDeg)) > 90) brPower *= -1;
 
         double max = Math.max(Math.max(Math.abs(flPower), Math.abs(frPower)),
                 Math.max(Math.abs(blPower), Math.abs(brPower)));
@@ -103,6 +121,35 @@ public class CRSwerve extends OpMode {
         frDrive.setPower(frPower);
         blDrive.setPower(blPower);
         brDrive.setPower(brPower);
+
+        /* ================= TELEMETRY ================= */
+
+        telemetry.addData("Left Stick (x,y)", "%.2f , %.2f", xInput, yInput);
+        telemetry.addData("Right Stick X", "%.2f", rx);
+        telemetry.addData("Transl Angle (deg)", "%.1f", translAngleDeg);
+        telemetry.addData("Base Power", "%.2f", basePower);
+
+        telemetry.addLine("---- Module Target Rotations ----");
+        telemetry.addData("FL Rot", "%.1f", flRot);
+        telemetry.addData("FR Rot", "%.1f", frRot);
+        telemetry.addData("BL Rot", "%.1f", blRot);
+        telemetry.addData("BR Rot", "%.1f", brRot);
+
+        telemetry.update();
+    }
+
+    double computeRotation(double current, double target) {
+        double delta = (target - current + 180) % 360 - 180;
+        if (Math.abs(delta) > 90) {
+            current += delta + 180;
+        } else {
+            current += delta;
+        }
+        return current % 360;
+    }
+
+    double shortestDelta(double current, double target) {
+        return (target - current + 180) % 360 - 180;
     }
 
     double deadzone(double v, double z) {

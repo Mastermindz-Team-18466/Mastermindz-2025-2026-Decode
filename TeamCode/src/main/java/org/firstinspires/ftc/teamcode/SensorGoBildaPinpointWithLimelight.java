@@ -14,7 +14,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import java.util.Locale;
 
 @Config
-@TeleOp(name="goBILDA Pinpoint Example", group="Linear OpMode")
+@TeleOp(name="goBILDA Pinpoint Example Limelight", group="Linear OpMode")
 public class SensorGoBildaPinpointWithLimelight extends LinearOpMode {
 
     GoBildaPinpointDriver odo;

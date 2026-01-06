@@ -1,188 +1,230 @@
 package org.firstinspires.ftc.teamcode;
 
 import com.acmerobotics.dashboard.config.Config;
-import com.qualcomm.robotcore.eventloop.opmode.OpMode;
-import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.Gamepad;
+import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
 
-@TeleOp(name = "Swerve Drivetrain")
 @Config
-public class SwerveDrivetrain extends OpMode {
+public class SwerveDrivetrain {
 
-    DcMotorEx flDrive, frDrive, blDrive, brDrive;
-    Servo flSteer, frSteer, blSteer, brSteer;
+    /* ======================== CONSTANTS ======================== */
 
-    final double TRACK_WIDTH = 17.0;
-    final double WHEEL_BASE = 17.0;
-    final double R = Math.hypot(TRACK_WIDTH, WHEEL_BASE);
+    // Geometry
+    private static final double TRACK_WIDTH = 17.0;
+    private static final double WHEEL_BASE  = 17.0;
+    private static final double R = Math.hypot(TRACK_WIDTH, WHEEL_BASE);
 
-    final double FL_CENTER = 0.483;
-    final double FR_CENTER = 0.502;
-    final double BL_CENTER = 0.486;
-    final double BR_CENTER = 0.510;
+    // Servo calibration
+    private static final double[] SERVO_CENTER = {
+            0.483, // FL
+            0.502, // FR
+            0.365, // BL
+            0.530  // BR
+    };
+    private static final double DEG_TO_SERVO = 0.287 / 90.0;
 
-    final double DEG_TO_SERVO = 0.287 / 90.0;
-    final double MOTOR_MIN = 0.25;
-    final double STICK_DEAD = 0.08;
-    final double SNAP_RAD = Math.toRadians(5);
+    // Input behavior
+    private static final double STICK_DEAD = 0.1;
+    private static final double SNAP_RAD   = Math.toRadians(5);
+    private static final double DRIVE_EPS  = 0.02;
 
+    // Drive behavior
+    private static final double MOTOR_MIN = 0.35;
+    private static final long   STEER_DELAY_MS = 500;
+    private static final double MAX_SERVO_JUMP = 0.3;
+    private static final double ROT_LOCK_ANGLE = Math.toRadians(45);
+
+    // PID (Dashboard tunable)
     public static double kP = 1;
     public static double kI = 0.0;
     public static double kD = 0.000005;
-    public static double kMovingP = 0.05;
+    public static double kMovingP = 0.025;
 
-    double[] steerTarget = new double[4];
-    double[] steerIntegral = new double[4];
-    double[] steerPrevErr = new double[4];
-    double lastTime;
-    boolean forward_mode = true;
-    boolean backward_mode = true;
-    boolean prevForward = true;
-    boolean moving = false;
-    boolean prevMoving = false;
+    /* ======================== HARDWARE ======================== */
 
-    double millis = 0;
+    private final DcMotorEx[] drives = new DcMotorEx[4];
+    private final Servo[] steers     = new Servo[4];
 
-    @Override
-    public void init() {
-        flDrive = hardwareMap.get(DcMotorEx.class, "flDrive");
-        frDrive = hardwareMap.get(DcMotorEx.class, "frDrive");
-        blDrive = hardwareMap.get(DcMotorEx.class, "blDrive");
-        brDrive = hardwareMap.get(DcMotorEx.class, "brDrive");
+    /* ======================== STATE ======================== */
 
-        flSteer = hardwareMap.get(Servo.class, "flSteer");
-        frSteer = hardwareMap.get(Servo.class, "frSteer");
-        blSteer = hardwareMap.get(Servo.class, "blSteer");
-        brSteer = hardwareMap.get(Servo.class, "brSteer");
+    private final double[] steerTarget   = new double[4];
+    private final double[] steerIntegral = new double[4];
+    private final double[] steerPrevErr  = new double[4];
 
-        blDrive.setDirection(DcMotorSimple.Direction.REVERSE);
+    private double lastTime;
+    private boolean delaying = false;
+    private long delayStartMs = 0;
 
-        DcMotorEx[] drives = {flDrive, frDrive, blDrive, brDrive};
-        for (int i = 0; i < 4; i++) {
-            drives[i].setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-            drives[i].setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+    // Track previous movement for moving → turning-only delay
+    private boolean wasTranslating = false;
+
+    /* ======================== INPUTS ======================== */
+
+    private final Gamepad gamepad1;
+    private final Gamepad gamepad2;
+
+    /* ======================== CONSTRUCTOR ======================== */
+
+    public SwerveDrivetrain(HardwareMap hardwareMap, Gamepad gamepad1, Gamepad gamepad2) {
+
+        this.gamepad1 = gamepad1;
+        this.gamepad2 = gamepad2;
+
+        drives[0] = hardwareMap.get(DcMotorEx.class, "flDrive");
+        drives[1] = hardwareMap.get(DcMotorEx.class, "frDrive");
+        drives[2] = hardwareMap.get(DcMotorEx.class, "blDrive");
+        drives[3] = hardwareMap.get(DcMotorEx.class, "brDrive");
+
+        steers[0] = hardwareMap.get(Servo.class, "flSteer");
+        steers[1] = hardwareMap.get(Servo.class, "frSteer");
+        steers[2] = hardwareMap.get(Servo.class, "blSteer");
+        steers[3] = hardwareMap.get(Servo.class, "brSteer");
+
+        drives[2].setDirection(DcMotorSimple.Direction.REVERSE);
+
+        for (DcMotorEx drive : drives) {
+            drive.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+            drive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         }
 
-        steerTarget[0] = FL_CENTER;
-        steerTarget[1] = FR_CENTER;
-        steerTarget[2] = BL_CENTER;
-        steerTarget[3] = BR_CENTER;
+        for (int i = 0; i < 4; i++) {
+            steerTarget[i] = SERVO_CENTER[i];
+            steers[i].setPosition(steerTarget[i]);
+        }
 
-        flSteer.setPosition(steerTarget[0]);
-        frSteer.setPosition(steerTarget[1]);
-        blSteer.setPosition(steerTarget[2]);
-        brSteer.setPosition(steerTarget[3]);
-
-        lastTime = getRuntime();
+        lastTime = System.currentTimeMillis() / 1000.0;
     }
 
-    @Override
-    public void loop() {
-        double now = getRuntime();
+    /* ======================== DRIVE LOOP ======================== */
+
+    public void drive() {
+
+        double now = System.currentTimeMillis() / 1000.0;
         double dt = now - lastTime;
         lastTime = now;
-        prevMoving = moving;
-        prevForward = forward_mode;
 
-        double xInput = deadzone(-gamepad1.left_stick_y, STICK_DEAD);
-        double yInput = deadzone(gamepad1.left_stick_x, STICK_DEAD);
-        double rx = deadzone(gamepad1.right_stick_x, STICK_DEAD);
+        // ---------- Inputs ----------
+        double xIn = deadzone(-gamepad1.left_stick_y, STICK_DEAD);
+        double yIn = deadzone(gamepad1.left_stick_x, STICK_DEAD);
+        double rx  = deadzone(gamepad1.right_stick_x, STICK_DEAD);
 
-        boolean driveEnabled = Math.abs(xInput) > 0.02 || Math.abs(yInput) > 0.02 || Math.abs(rx) > 0.02;
+        boolean driveEnabled =
+                Math.abs(xIn) > DRIVE_EPS ||
+                        Math.abs(yIn) > DRIVE_EPS ||
+                        Math.abs(rx)  > DRIVE_EPS;
 
-        double xSnap = xInput;
-        double ySnap = yInput;
+        // ---------- Snap translation ----------
+        double[] snapped = snapTranslation(xIn, yIn);
+        double xSnap = snapped[0];
+        double ySnap = snapped[1];
 
-        if (Math.abs(xSnap) > 0.01 || Math.abs(ySnap) > 0.01) {
-            double ang = Math.atan2(ySnap, xSnap);
-            double mag = Math.hypot(xSnap, ySnap);
+        boolean translating = Math.hypot(xSnap, ySnap) > DRIVE_EPS;
+        boolean rotating    = Math.abs(rx) > DRIVE_EPS;
 
-            if (Math.abs(ang) < SNAP_RAD) {
-                xSnap = mag;
-                ySnap = 0;
-            } else if (Math.abs(ang - Math.PI / 2) < SNAP_RAD) {
-                xSnap = 0;
-                ySnap = mag;
-            } else if (Math.abs(ang + Math.PI / 2) < SNAP_RAD) {
-                xSnap = 0;
-                ySnap = -mag;
-            } else if (Math.abs(Math.abs(ang) - Math.PI) < SNAP_RAD) {
-                xSnap = -mag;
-                ySnap = 0;
-            }
+        // ---------- Trigger delay on moving → turning-only ----------
+        if (wasTranslating && !translating && rotating) {
+            delaying = true;
+            delayStartMs = System.currentTimeMillis();
         }
-
-        if (flDrive.getPower() == 0) {
-            moving = false;
-        } else {
-            if (!prevMoving && xSnap >= 0) {
-                forward_mode = false;
-            } else if (!prevMoving && xSnap < 0) {
-                forward_mode = true;
-            }
-        }
-
-        double x = (driveEnabled && rx == 0) ? xSnap : 0.0;
-        double y =  (driveEnabled && rx == 0) ? ySnap : 0.0;
-
-        double a = x;
-        double b = x;
-        double c = y;
-        double d = y;
-
-        double e = xSnap;
-        double f = xSnap;
-        double g = ySnap;
-        double h = ySnap;
-
-        if (Math.abs(xSnap) < 0.02 && Math.abs(ySnap) < 0.02) {
-            a -= rx * (WHEEL_BASE / R);
-            b += rx * (WHEEL_BASE / R);
-            c -= rx * (WHEEL_BASE / R);
-            d += rx * (WHEEL_BASE / R);
-
-            e -= rx * (WHEEL_BASE / R);
-            f += rx * (WHEEL_BASE / R);
-            g -= rx * (WHEEL_BASE / R);
-            h += rx * (WHEEL_BASE / R);
-        }
+        wasTranslating = translating;
 
         double[] speeds = new double[4];
         double[] angles = new double[4];
 
-        speeds[0] = Math.signum(Math.hypot(b, d));
-        speeds[1] = Math.signum(Math.hypot(b, c));
-        speeds[2] = Math.signum(Math.hypot(a, d));
-        speeds[3] = Math.signum(Math.hypot(a, c));
+        if (!translating && rotating) {
 
-        angles[0] = Math.atan2(h, f);
-        angles[1] = Math.atan2(g, f);
-        angles[2] = Math.atan2(h, e);
-        angles[3] = Math.atan2(g, e);
+            angles[0] = ROT_LOCK_ANGLE;  // FL
+            angles[1] = -ROT_LOCK_ANGLE;  // FR
+            angles[2] = -ROT_LOCK_ANGLE;  // BL
+            angles[3] = ROT_LOCK_ANGLE;  // BR
 
-        double max = speeds[0];
-        for (int i = 1; i < 4; i++) if (speeds[i] > max) max = speeds[i];
-        if (max > 1.0) for (int i = 0; i < 4; i++) speeds[i] /= max;
+            speeds[0] = Math.signum(rx);
+            speeds[1] = -Math.signum(rx);
+            speeds[2] = Math.signum(rx);
+            speeds[3] = -Math.signum(rx);
 
-        Servo[] steers = {flSteer, frSteer, blSteer, brSteer};
-        DcMotorEx[] drives = {flDrive, frDrive, blDrive, brDrive};
+        } else {
 
-        if (Math.abs(xSnap) < 0.02 && Math.abs(ySnap) < 0.02) {
-            speeds[1] = -speeds[1];
-            speeds[2] = -speeds[2];
+            double x = (driveEnabled) ? xSnap : 0.0;
+            double y = (driveEnabled) ? ySnap : 0.0;
+
+            double a = x;
+            double b = x;
+            double c = y;
+            double d = y;
+
+            double e = xSnap;
+            double f = xSnap;
+            double g = ySnap;
+            double h = ySnap;
+
+            if (Math.abs(xSnap) < 0.02 && Math.abs(ySnap) < 0.02) {
+                a -= rx * (WHEEL_BASE / R);
+                b += rx * (WHEEL_BASE / R);
+                c -= rx * (WHEEL_BASE / R);
+                d += rx * (WHEEL_BASE / R);
+
+                e -= rx * (WHEEL_BASE / R);
+                f += rx * (WHEEL_BASE / R);
+                g -= rx * (WHEEL_BASE / R);
+                h += rx * (WHEEL_BASE / R);
+            }
+
+            speeds[0] = Math.signum(Math.hypot(b, d));
+            speeds[1] = Math.signum(Math.hypot(b, c));
+            speeds[2] = Math.signum(Math.hypot(a, d));
+            speeds[3] = Math.signum(Math.hypot(a, c));
+
+            angles[0] = Math.atan2(h, f);
+            angles[1] = Math.atan2(g, f);
+            angles[2] = Math.atan2(h, e);
+            angles[3] = Math.atan2(g, e);
+
+            if (Math.abs(xSnap) < DRIVE_EPS && Math.abs(ySnap) < DRIVE_EPS) {
+                speeds[1] *= -1;
+                speeds[2] *= -1;
+            }
+
+            if (translating && rotating) {
+
+                boolean forwardDominant = Math.abs(xSnap) >= Math.abs(ySnap);
+                boolean turnLeft = rx > 0;
+
+                if (forwardDominant) {
+                    if (!turnLeft) {
+                        speeds[0] = 0;
+                        speeds[2] = 0;
+                    } else {
+                        speeds[1] = 0;
+                        speeds[3] = 0;
+                    }
+                } else {
+                    if (!turnLeft) {
+                        speeds[0] = 0;
+                        speeds[1] = 0;
+                    } else {
+                        speeds[2] = 0;
+                        speeds[3] = 0;
+                    }
+                }
+            }
         }
 
+        // ---------- Drive scaling ----------
         double translationalMag = Math.hypot(-gamepad1.left_stick_y, gamepad1.left_stick_x);
         double rotationalMag = Math.abs(rx);
 
-        double commandMag = Math.max(translationalMag, rotationalMag);
+        double commandMag = translating ? translationalMag : rotationalMag;
 
         double scaledPower = commandMag * (1.0 - MOTOR_MIN);
 
+        // ---------- Module loop ----------
         for (int i = 0; i < 4; i++) {
+
             double angle = angles[i];
             double speed = speeds[i];
 
@@ -196,58 +238,77 @@ public class SwerveDrivetrain extends OpMode {
 
             steerTarget[i] = angleToPos(i, angle);
 
-            double pos = steers[i].getPosition();
-            double err = steerTarget[i] - pos;
+            boolean moving = Math.abs(rx) > DRIVE_EPS ||
+                    Math.abs(xSnap) > DRIVE_EPS ||
+                    Math.abs(ySnap) > DRIVE_EPS;
 
-            steerIntegral[i] += err * dt;
-            double deriv = (err - steerPrevErr[i]) / dt;
-            steerPrevErr[i] = err;
-
-            if (Math.abs(rx) > 0.02 || Math.abs(xSnap) > 0.02 || Math.abs(ySnap) > 0.02) {
-                double out = 0;
-
-                if (Math.abs(brDrive.getPower()) > 0) {
-                    out = pos + (kMovingP * err + kI * steerIntegral[i] + kD * deriv);
-                } else {
-                    out = pos + (kP * err + kI * steerIntegral[i] + kD * deriv);
-                }
-
-                if (out < 0) out = 0;
-                if (out > 1) out = 1;
-
-                steers[i].setPosition(out);
+            if (moving) {
+                updateSteerPID(i, dt);
             }
 
-            if (prevForward != forward_mode) {
-                millis = System.currentTimeMillis();
+            if (Math.abs(steers[i].getPosition() - steerTarget[i]) > MAX_SERVO_JUMP && !delaying) {
+                delayStartMs = System.currentTimeMillis();
+                delaying = true;
             }
 
-            if (!gamepad1.right_bumper && driveEnabled && System.currentTimeMillis() - millis > 500) {
-                drives[i].setPower(speed * scaledPower + 0.25);
-            }
+            if (!gamepad1.right_bumper &&
+                    driveEnabled &&
+                    System.currentTimeMillis() - delayStartMs > STEER_DELAY_MS) {
 
-            else { drives[i].setPower(0.0); }
+                drives[i].setPower(speed * scaledPower + (speed >= 0 ? 1 : -1) * MOTOR_MIN);
+                delaying = false;
+
+            } else {
+                drives[i].setPower(0);
+            }
         }
-
-        telemetry.addData("Translational Mag: ", translationalMag);
-        telemetry.addData("Y: ", gamepad1.left_stick_y);
-        telemetry.addData("X: ", gamepad1.left_stick_x);
-        telemetry.update();
     }
 
-    double angleToPos(int module, double angleRad) {
-        double deg = Math.toDegrees(angleRad);
-        double delta = deg * DEG_TO_SERVO;
-        if (module == 0) return FL_CENTER + delta;
-        if (module == 1) return FR_CENTER + delta;
-        if (module == 2) return BL_CENTER + delta;
-        if (module == 3) return BR_CENTER + delta;
-        return 0.5;
+    /* ======================== HELPERS ======================== */
+
+    private void updateSteerPID(int i, double dt) {
+
+        double pos = steers[i].getPosition();
+        double err = steerTarget[i] - pos;
+
+        steerIntegral[i] += err * dt;
+        double deriv = (err - steerPrevErr[i]) / dt;
+        steerPrevErr[i] = err;
+
+        double k = Math.abs(drives[3].getPower()) > 0 ? kMovingP : kP;
+        double out = pos + (k * err + kI * steerIntegral[i] + kD * deriv);
+
+        steers[i].setPosition(clamp(out, 0, 1));
     }
-    double deadzone(double v, double z) {
-        if (Math.abs(v) < z) return 0.0;
-        double sign = Math.signum(v);
+
+    private double[] snapTranslation(double x, double y) {
+
+        if (Math.abs(x) < 0.01 && Math.abs(y) < 0.01)
+            return new double[]{x, y};
+
+        double ang = Math.atan2(y, x);
+        double mag = Math.hypot(x, y);
+
+        if (Math.abs(ang) < SNAP_RAD) return new double[]{ mag, 0 };
+        if (Math.abs(ang - Math.PI / 2) < SNAP_RAD) return new double[]{ 0, mag };
+        if (Math.abs(ang + Math.PI / 2) < SNAP_RAD) return new double[]{ 0, -mag };
+        if (Math.abs(Math.abs(ang) - Math.PI) < SNAP_RAD) return new double[]{ -mag, 0 };
+
+        return new double[]{x, y};
+    }
+
+    private double angleToPos(int module, double angleRad) {
+        return SERVO_CENTER[module] + Math.toDegrees(angleRad) * DEG_TO_SERVO;
+    }
+
+    private double deadzone(double v, double z) {
+        if (Math.abs(v) < z) return 0;
+        double s = Math.signum(v);
         v = (Math.abs(v) - z) / (1.0 - z);
-        return sign * v * v;
+        return s * v * v;
+    }
+
+    private double clamp(double v, double min, double max) {
+        return Math.max(min, Math.min(max, v));
     }
 }

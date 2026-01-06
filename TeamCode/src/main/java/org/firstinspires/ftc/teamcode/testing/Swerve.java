@@ -19,13 +19,14 @@ import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 
 @TeleOp(name = "Swerve", group = "Concept")
 @Config
+@Disabled
 public class Swerve extends OpMode {
     private DcMotorEx swerve_motor;
     private Servo swerve;
     Gamepad currentGamepad1 = new Gamepad();
     Gamepad previousGamepad1 = new Gamepad();
-    public static String servoName = "flSteer";
-    public static String motorName = "flDrive";
+    public static String servoName = "brSteer";
+    public static String motorName = "brDrive";
     public static double servoTarget = 0;
     public static double motorTarget = 0;
 
@@ -39,10 +40,27 @@ public class Swerve extends OpMode {
 
     @Override
     public void loop() {
+        // Copy gamepad states
+        previousGamepad1.copy(currentGamepad1);
+        currentGamepad1.copy(gamepad1);
+
+        // Rising-edge detection for dpad
+        if (currentGamepad1.dpad_up && !previousGamepad1.dpad_up) {
+            servoTarget += 0.05;
+        }
+
+        if (currentGamepad1.dpad_down && !previousGamepad1.dpad_down) {
+            servoTarget -= 0.05;
+        }
+
+        // Clamp servo range
+        servoTarget = Math.max(0.0, Math.min(1.0, servoTarget));
+
+        // Apply outputs
         swerve.setPosition(servoTarget);
         swerve_motor.setPower(motorTarget);
 
-        telemetry.addData("Target: ", servoTarget);
+        telemetry.addData("Servo Target", servoTarget);
         telemetry.update();
     }
 }
