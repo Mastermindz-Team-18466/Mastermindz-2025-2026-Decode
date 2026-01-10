@@ -163,9 +163,11 @@ public class SwerveTeleOp extends OpMode {
 
         if (currentGamepad2.dpad_left && !previousGamepad2.dpad_up) {
             turret_1.setPosition(turret_1.getPosition() - 0.01);
+            turret_2.setPosition(turret_2.getPosition() - 0.01);
         }
 
         if (currentGamepad2.dpad_right && !previousGamepad2.dpad_right) {
+            turret_1.setPosition(turret_1.getPosition() + 0.01);
             turret_2.setPosition(turret_2.getPosition() + 0.01);
         }
 
