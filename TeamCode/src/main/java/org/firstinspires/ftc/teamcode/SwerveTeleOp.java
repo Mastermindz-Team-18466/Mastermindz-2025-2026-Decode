@@ -51,6 +51,8 @@ public class SwerveTeleOp extends OpMode {
         bottom_shooter = hardwareMap.get(DcMotorEx.class, "bottomShooter");
         intake = hardwareMap.get(DcMotorEx.class, "intake");
         transfer = hardwareMap.get(DcMotorEx.class, "transfer");
+        turret_1 = hardwareMap.get(Servo.class, "turretLeft");
+        turret_2 = hardwareMap.get(Servo.class, "turretRight");
 
         hood = hardwareMap.get(Servo.class, "hood");
 
@@ -63,6 +65,9 @@ public class SwerveTeleOp extends OpMode {
 
         top_shooter.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         bottom_shooter.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+
+        turret_1.setPosition(0);
+        turret_2.setPosition(0);
 
         swerve = new SwerveDrivetrain(hardwareMap, gamepad1, gamepad2);
     }
@@ -154,6 +159,14 @@ public class SwerveTeleOp extends OpMode {
 
         if (currentGamepad2.dpad_down && !previousGamepad2.dpad_down) {
             hood.setPosition(hood.getPosition() - 0.01);
+        }
+
+        if (currentGamepad2.dpad_left && !previousGamepad2.dpad_up) {
+            turret_1.setPosition(turret_1.getPosition() - 0.01);
+        }
+
+        if (currentGamepad2.dpad_right && !previousGamepad2.dpad_right) {
+            turret_2.setPosition(turret_2.getPosition() + 0.01);
         }
 
         // --- Target adjustments ---

@@ -19,7 +19,6 @@ import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 
 @TeleOp(name = "Swerve", group = "Concept")
 @Config
-@Disabled
 public class Swerve extends OpMode {
     private DcMotorEx swerve_motor;
     private Servo swerve;

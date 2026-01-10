@@ -132,23 +132,27 @@ public class SwerveDrivetrain {
         }
         wasTranslating = translating;
 
+        double[] rot_speeds = new double[4];
+        double[] rot_angles = new double[4];
+        double[] mv_speeds = new double[4];
+        double[] mv_angles = new double[4];
         double[] speeds = new double[4];
         double[] angles = new double[4];
 
-        if (!translating && rotating) {
+        if (rotating) {
+            rot_angles[0] = ROT_LOCK_ANGLE;  // FL
+            rot_angles[1] = -ROT_LOCK_ANGLE;  // FR
+            rot_angles[2] = -ROT_LOCK_ANGLE;  // BL
+            rot_angles[3] = ROT_LOCK_ANGLE;  // BR
 
-            angles[0] = ROT_LOCK_ANGLE;  // FL
-            angles[1] = -ROT_LOCK_ANGLE;  // FR
-            angles[2] = -ROT_LOCK_ANGLE;  // BL
-            angles[3] = ROT_LOCK_ANGLE;  // BR
+            rot_speeds[0] = Math.signum(rx);
+            rot_speeds[1] = -Math.signum(rx);
+            rot_speeds[2] = Math.signum(rx);
+            rot_speeds[3] = -Math.signum(rx);
 
-            speeds[0] = Math.signum(rx);
-            speeds[1] = -Math.signum(rx);
-            speeds[2] = Math.signum(rx);
-            speeds[3] = -Math.signum(rx);
+        }
 
-        } else {
-
+        if (translating) {
             double x = (driveEnabled) ? xSnap : 0.0;
             double y = (driveEnabled) ? ySnap : 0.0;
 
@@ -174,44 +178,37 @@ public class SwerveDrivetrain {
                 h += rx * (WHEEL_BASE / R);
             }
 
-            speeds[0] = Math.signum(Math.hypot(b, d));
-            speeds[1] = Math.signum(Math.hypot(b, c));
-            speeds[2] = Math.signum(Math.hypot(a, d));
-            speeds[3] = Math.signum(Math.hypot(a, c));
+            mv_speeds[0] = Math.signum(Math.hypot(b, d));
+            mv_speeds[1] = Math.signum(Math.hypot(b, c));
+            mv_speeds[2] = Math.signum(Math.hypot(a, d));
+            mv_speeds[3] = Math.signum(Math.hypot(a, c));
 
-            angles[0] = Math.atan2(h, f);
-            angles[1] = Math.atan2(g, f);
-            angles[2] = Math.atan2(h, e);
-            angles[3] = Math.atan2(g, e);
+            mv_angles[0] = Math.atan2(h, f);
+            mv_angles[1] = Math.atan2(g, f);
+            mv_angles[2] = Math.atan2(h, e);
+            mv_angles[3] = Math.atan2(g, e);
 
             if (Math.abs(xSnap) < DRIVE_EPS && Math.abs(ySnap) < DRIVE_EPS) {
-                speeds[1] *= -1;
-                speeds[2] *= -1;
+                mv_speeds[1] *= -1;
+                mv_speeds[2] *= -1;
             }
+        }
 
-            if (translating && rotating) {
+        for (int i = 0; i < mv_angles.length; i++) {
+            double transx = mv_speeds[i] * Math.cos(mv_angles[i]);
+            double transy = mv_speeds[i] * Math.sin(mv_angles[i]);
 
-                boolean forwardDominant = Math.abs(xSnap) >= Math.abs(ySnap);
-                boolean turnLeft = rx > 0;
+            double rotx = rot_speeds[i] * Math.cos(rot_angles[i]);
+            double roty = rot_speeds[i] * Math.sin(rot_angles[i]);
 
-                if (forwardDominant) {
-                    if (!turnLeft) {
-                        speeds[0] = 0;
-                        speeds[2] = 0;
-                    } else {
-                        speeds[1] = 0;
-                        speeds[3] = 0;
-                    }
-                } else {
-                    if (!turnLeft) {
-                        speeds[0] = 0;
-                        speeds[1] = 0;
-                    } else {
-                        speeds[2] = 0;
-                        speeds[3] = 0;
-                    }
-                }
-            }
+            double totalx = transx + rotx;
+            double totaly = transy + roty;
+
+            double speed = Math.hypot(totalx, totaly);
+            double angle = Math.atan2(totaly, totalx);
+
+            speeds[i] = speed;
+            angles[i] = angle;
         }
 
         // ---------- Drive scaling ----------
