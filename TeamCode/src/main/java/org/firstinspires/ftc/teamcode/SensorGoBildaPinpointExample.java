@@ -20,54 +20,100 @@ public class SensorGoBildaPinpointExample extends LinearOpMode {
     private Servo turret_2;
 
     double oldTime = 0;
-    public static double tpos = 0.295;
-    double lastHeading = 0;
+    public static double tpos = 0.445;
+
+    double[] f = new double[2];
+    double[] g = new double[2];
+
+    double xMult = 60 / 40.1689;
+    double yMult = 60 / 40.3;
+
+    private SwerveDrivetrain swerve;
 
     @Override
     public void runOpMode() {
+
         turret_1 = hardwareMap.get(Servo.class, "turretLeft");
         turret_2 = hardwareMap.get(Servo.class, "turretRight");
-        turret_1.setPosition(tpos);
-        turret_2.setPosition(tpos);
 
-        odo = hardwareMap.get(GoBildaPinpointDriver.class,"odo");
-        odo.setOffsets(-84.0, -168.0, DistanceUnit.MM);
-        odo.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
+        swerve = new SwerveDrivetrain(hardwareMap, gamepad1, gamepad2);
+
+        // Turret linear mappings
+        f[0] = -0.00311963;
+        f[1] = 0.44042;
+        g[0] = -0.00311963;
+        g[1] = 1.56;
+
+        odo = hardwareMap.get(GoBildaPinpointDriver.class, "pin");
+        odo.setOffsets(0, 0, DistanceUnit.INCH);
+        odo.setEncoderResolution(
+                GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD
+        );
         odo.setEncoderDirections(
                 GoBildaPinpointDriver.EncoderDirection.FORWARD,
                 GoBildaPinpointDriver.EncoderDirection.FORWARD
         );
         odo.resetPosAndIMU();
 
-        lastHeading = odo.getPosition().getHeading(AngleUnit.DEGREES);
-
         telemetry.addData("Status", "Initialized");
-        telemetry.addData("X offset", odo.getXOffset(DistanceUnit.MM));
-        telemetry.addData("Y offset", odo.getYOffset(DistanceUnit.MM));
-        telemetry.addData("Device Version Number:", odo.getDeviceVersion());
-        telemetry.addData("Heading Scalar", odo.getYawScalar());
         telemetry.update();
 
         waitForStart();
         resetRuntime();
 
         while (opModeIsActive()) {
+
+            swerve.drive();
             odo.update();
 
-            double newTime = getRuntime();
-            double loopTime = newTime - oldTime;
-            double frequency = 1 / loopTime;
-            oldTime = newTime;
-
             Pose2D pos = odo.getPosition();
-            double currentHeading = pos.getHeading(AngleUnit.DEGREES);
+
+            // -------------------------------
+            // ROBOT POSE
+            // -------------------------------
+            double robotX = pos.getX(DistanceUnit.INCH) * xMult;
+            double robotY = pos.getY(DistanceUnit.INCH) * yMult;
+
+            double robotHeading = -pos.getHeading(AngleUnit.DEGREES);
+
+            double targetX = 0.0;
+            double targetY = 20.0;
+
+            // Vector to target
+            double dx = targetX - robotX;
+            double dy = targetY - robotY;
+
+            // Field-centric angle to target
+            double targetAngle = Math.toDegrees(Math.atan2(dy, dx));
+
+            double turretAngle = 90 - targetAngle + (180 - robotHeading);
+
+            while (turretAngle < 0) turretAngle += 360;
+            while (turretAngle >= 360) turretAngle -= 360;
+
+            // -------------------------------
+            // SERVO MAPPING
+            // -------------------------------
+            if (turretAngle < 141.177) {
+                tpos = f[0] * turretAngle + f[1];
+            } else {
+                tpos = g[0] * turretAngle + g[1];
+            }
+
+            tpos = Math.max(0, Math.min(1, tpos));
 
             turret_1.setPosition(tpos);
             turret_2.setPosition(tpos);
 
-            String poseData = String.format(Locale.US, "{H: %.3f}", currentHeading);
-            telemetry.addData("Position", poseData);
-            telemetry.addData("Turret Position", tpos);
+            // -------------------------------
+            // TELEMETRY
+            // -------------------------------
+            telemetry.addData("Robot X", robotX);
+            telemetry.addData("Robot Y", robotY);
+            telemetry.addData("Robot Heading", robotHeading);
+            telemetry.addData("Target Angle", targetAngle);
+            telemetry.addData("Turret Angle", turretAngle);
+            telemetry.addData("Turret Servo Pos", tpos);
             telemetry.update();
         }
     }

@@ -33,7 +33,6 @@ public class SwerveTeleOp extends OpMode {
     public static double hood_start = 0;
     public static double hood_end = 1;
     public static double target = 0;
-
     boolean auto_hold = false;
     boolean auto_shoot = false;
 
@@ -42,6 +41,12 @@ public class SwerveTeleOp extends OpMode {
     boolean shooterStable = false;
     final long STABLE_DELAY_MS = 250; // 1 second
     boolean isPreSpooled = false;
+
+    public static double kS = 0.4;
+    public static double kV = 0.0063;
+    public static double kP = 0.0;
+    public static double kD = 0.0;
+    private FlywheelPID controller;
 
     @Override
     public void init() {
@@ -63,17 +68,26 @@ public class SwerveTeleOp extends OpMode {
 
         hood.setPosition(hood_start);
 
-        top_shooter.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        bottom_shooter.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        top_shooter.setMode(DcMotorEx.RunMode.RUN_WITHOUT_ENCODER);
+        top_shooter.setZeroPowerBehavior(DcMotorEx.ZeroPowerBehavior.FLOAT);
 
-        turret_1.setPosition(0);
-        turret_2.setPosition(0);
+        bottom_shooter.setMode(DcMotorEx.RunMode.RUN_WITHOUT_ENCODER);
+        bottom_shooter.setZeroPowerBehavior(DcMotorEx.ZeroPowerBehavior.FLOAT);
+
+        turret_1.setPosition(0.445);
+        turret_2.setPosition(0.445);
+
+        controller = new FlywheelPID(kS, kV, kP, kD);
 
         swerve = new SwerveDrivetrain(hardwareMap, gamepad1, gamepad2);
+
+        controller.reset();
     }
 
     @Override
     public void loop() {
+        controller.updateCoefficients(kS, kV, kP, kD);
+
         swerve.drive();
 
         previousGamepad1.copy(currentGamepad1);
@@ -82,11 +96,13 @@ public class SwerveTeleOp extends OpMode {
         previousGamepad2.copy(currentGamepad2);
         currentGamepad2.copy(gamepad2);
 
+        double measuredVel = top_shooter.getVelocity();
+        double power = controller.update(target, measuredVel);
+
         // --- Shooter controls ---
         if (currentGamepad1.triangle && !previousGamepad1.triangle) {
-            double tps = target * top_shooter.getMotorType().getTicksPerRev() / 60.0;
-            top_shooter.setVelocity(-tps);
-            bottom_shooter.setVelocity(-tps);
+            top_shooter.setPower(power);
+            bottom_shooter.setPower(power);
 
             shooterInRangeStartTime = 0;
             shooterStable = false;
@@ -114,9 +130,8 @@ public class SwerveTeleOp extends OpMode {
 
         if (currentGamepad1.cross && !previousGamepad1.cross) {
             if (!isPreSpooled) {
-                double tps = target * top_shooter.getMotorType().getTicksPerRev() / 60.0;
-                top_shooter.setVelocity(-tps);
-                bottom_shooter.setVelocity(-tps);
+                top_shooter.setPower(power);
+                bottom_shooter.setPower(power);
 
                 shooterInRangeStartTime = 0;
                 shooterStable = false;
@@ -127,8 +142,7 @@ public class SwerveTeleOp extends OpMode {
 
         // --- Auto-shoot logic with 1s stability ---
         if (auto_shoot) {
-            double topVelocityDeg = top_shooter.getVelocity(AngleUnit.DEGREES) / 6;
-            if (topVelocityDeg > -target - 1 && topVelocityDeg < -target + 1) {
+            if (measuredVel > target - 100 && measuredVel < target + 100) {
                 // Shooter in range
                 if (shooterInRangeStartTime == 0) {
                     shooterInRangeStartTime = System.currentTimeMillis();
@@ -161,27 +175,38 @@ public class SwerveTeleOp extends OpMode {
             hood.setPosition(hood.getPosition() - 0.01);
         }
 
-        if (currentGamepad2.dpad_left && !previousGamepad2.dpad_up) {
-            turret_1.setPosition(turret_1.getPosition() - 0.01);
-            turret_2.setPosition(turret_2.getPosition() - 0.01);
+        if (currentGamepad2.dpad_left && !previousGamepad2.dpad_left) {
+            turret_1.setPosition(turret_1.getPosition() - 0.05);
+            turret_2.setPosition(turret_2.getPosition() - 0.05);
         }
 
         if (currentGamepad2.dpad_right && !previousGamepad2.dpad_right) {
-            turret_1.setPosition(turret_1.getPosition() + 0.01);
-            turret_2.setPosition(turret_2.getPosition() + 0.01);
+            turret_1.setPosition(turret_1.getPosition() + 0.05);
+            turret_2.setPosition(turret_2.getPosition() + 0.05);
+        }
+
+        if (currentGamepad2.left_bumper && !previousGamepad2.left_bumper) {
+            turret_1.setPosition(0);
+            turret_2.setPosition(0);
+        }
+
+        if (currentGamepad2.right_bumper && !previousGamepad2.right_bumper) {
+            turret_1.setPosition(1);
+            turret_2.setPosition(1);
         }
 
         // --- Target adjustments ---
-        if (currentGamepad2.triangle && !previousGamepad2.triangle) target += 1;
-        if (currentGamepad2.cross && !previousGamepad2.cross) target -= 1;
-        if (currentGamepad2.square && !previousGamepad2.square) target -= 10;
-        if (currentGamepad2.circle && !previousGamepad2.circle) target += 10;
+        if (currentGamepad2.triangle && !previousGamepad2.triangle) target += 50;
+        if (currentGamepad2.cross && !previousGamepad2.cross) target -= 50;
+        if (currentGamepad2.square && !previousGamepad2.square) target -= 200;
+        if (currentGamepad2.circle && !previousGamepad2.circle) target += 200;
 
         // --- Telemetry ---
-        telemetry.addData("RPM: ", top_shooter.getVelocity(AngleUnit.DEGREES) / 6);
+        telemetry.addData("Velocity: ", measuredVel);
         telemetry.addData("Target: ", target);
         telemetry.addData("AutoShoot: ", auto_shoot);
         telemetry.addData("Shooter Stable: ", shooterStable);
+        telemetry.addData("Turret: ", turret_1.getPosition());
         telemetry.update();
     }
 }
