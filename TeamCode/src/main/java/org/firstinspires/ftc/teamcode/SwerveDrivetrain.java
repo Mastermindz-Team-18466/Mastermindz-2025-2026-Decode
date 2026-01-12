@@ -34,7 +34,7 @@ public class SwerveDrivetrain {
 
     // Drive behavior
     private static final double MOTOR_MIN = 0.35;
-    private static final long   STEER_DELAY_MS = 500;
+    private static final long   STEER_DELAY_MS = 500 * 3/4;
     private static final double MAX_SERVO_JUMP = 0.3;
     private static final double ROT_LOCK_ANGLE = Math.toRadians(45);
 
@@ -61,6 +61,9 @@ public class SwerveDrivetrain {
 
     // Track previous movement for moving → turning-only delay
     private boolean wasTranslating = false;
+    private boolean wasRotating = false;
+    private boolean wheelsInTurn = false;
+    private boolean wheelsInMv = true;
 
     /* ======================== INPUTS ======================== */
 
@@ -126,11 +129,18 @@ public class SwerveDrivetrain {
         boolean rotating    = Math.abs(rx) > DRIVE_EPS;
 
         // ---------- Trigger delay on moving → turning-only ----------
-        if (wasTranslating && !translating && rotating) {
+        if (wheelsInMv && rotating && !translating) {
             delaying = true;
             delayStartMs = System.currentTimeMillis();
         }
+
+        if (wheelsInTurn && translating) {
+            delaying = true;
+            delayStartMs = System.currentTimeMillis();
+        }
+
         wasTranslating = translating;
+        wasRotating = rotating;
 
         double[] rot_speeds = new double[4];
         double[] rot_angles = new double[4];
@@ -241,6 +251,14 @@ public class SwerveDrivetrain {
 
             if (moving) {
                 updateSteerPID(i, dt);
+
+                if (translating) {
+                    wheelsInMv = true;
+                    wheelsInTurn = false;
+                } else if (rotating) {
+                    wheelsInTurn = true;
+                    wheelsInMv = false;
+                }
             }
 
             if (Math.abs(steers[i].getPosition() - steerTarget[i]) > MAX_SERVO_JUMP && !delaying) {
