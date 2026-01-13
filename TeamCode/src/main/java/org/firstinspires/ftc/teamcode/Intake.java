@@ -21,6 +21,6 @@ public class Intake {
     }
 
     public void start() {
-        intake.setPower(1);
+        intake.setPower(-1);
     }
 }

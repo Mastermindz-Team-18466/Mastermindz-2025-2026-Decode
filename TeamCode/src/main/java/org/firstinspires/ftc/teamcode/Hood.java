@@ -26,4 +26,8 @@ public class Hood {
         hood.setPosition(clamp(p, 0, 0.09));
         position = clamp(p, 0, 0.09);
     }
+
+    public void changePositionBy(double p) {
+        hood.setPosition(clamp(hood.getPosition() + p, 0, 0.09));
+    }
 }

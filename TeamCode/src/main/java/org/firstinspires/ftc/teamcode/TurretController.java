@@ -29,7 +29,7 @@ public class TurretController {
     public void updateFromTx(double tx) {
         if (Math.abs(tx) > deadzone) {
             position += kP * tx;
-            position = clamp(position, 0, 1);
+            position = clamp(position, 0.05, 0.95);
             turretLeft.setPosition(position);
             turretRight.setPosition(position);
         }
@@ -44,12 +44,18 @@ public class TurretController {
     }
 
     public void setPosition(double p) {
-        turretLeft.setPosition(clamp(p, 0, 1));
-        turretRight.setPosition(clamp(p, 0, 1));
-        position = clamp(p, 0, 1);
+        turretLeft.setPosition(clamp(p, 0.05, 0.95));
+        turretRight.setPosition(clamp(p, 0.05, 0.95));
+        position = turretLeft.getPosition();
     }
 
-    public double calculateRoughPositionFromOdometry(double robotX, double robotY, double robotHeading) {
+    public void changePositionBy(double p) {
+        turretLeft.setPosition(clamp(turretLeft.getPosition() + p, 0.05, 0.95));
+        turretRight.setPosition(clamp(turretRight.getPosition() + p, 0.05, 0.95));
+        position = turretLeft.getPosition();
+    }
+
+    public double calculateTargetAngle(double robotX, double robotY, double robotHeading) {
         double dx = -robotX;
         double dy = -robotY;
 
@@ -60,14 +66,19 @@ public class TurretController {
         while (targetTurretAngle > 180) targetTurretAngle -= 360;
         while (targetTurretAngle < -180) targetTurretAngle += 360;
 
-        double position = 0;
+        return targetTurretAngle;
+    }
 
-        if (targetTurretAngle < 141.177) {
-            position = -0.00311963 * targetTurretAngle + 0.44042;
+    public double positionFromAngle(double angle) {
+        if (angle < 141.177) {
+            return -0.00311963 * angle + 0.44042;
         } else {
-            position = -0.00311963 * targetTurretAngle + 1.56;
+            return -0.00311963 * angle + 1.56;
         }
+    }
 
-        return position;
+    public void holdPosition() {
+        turretLeft.setPosition(turretLeft.getPosition());
+        turretRight.setPosition(turretRight.getPosition());
     }
 }
