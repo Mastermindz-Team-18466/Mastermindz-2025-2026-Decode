@@ -20,15 +20,15 @@ public class SwerveDrivetrain {
 
     // Servo calibration
     private static final double[] SERVO_CENTER = {
-            0.483, // FL
-            0.502, // FR
-            0.365, // BL
-            0.530  // BR
+            0.5, // FL
+            0.5, // FR
+            0.37, // BL
+            0.540  // BR
     };
     private static final double DEG_TO_SERVO = 0.287 / 90.0;
 
     // Input behavior
-    private static final double STICK_DEAD = 0.1;
+    public static final double STICK_DEAD = 0.1;
     private static final double SNAP_RAD   = Math.toRadians(5);
     private static final double DRIVE_EPS  = 0.02;
 
@@ -60,8 +60,6 @@ public class SwerveDrivetrain {
     private long delayStartMs = 0;
 
     // Track previous movement for moving → turning-only delay
-    private boolean wasTranslating = false;
-    private boolean wasRotating = false;
     private boolean wheelsInTurn = false;
     private boolean wheelsInMv = true;
 
@@ -88,6 +86,7 @@ public class SwerveDrivetrain {
         steers[3] = hardwareMap.get(Servo.class, "brSteer");
 
         drives[2].setDirection(DcMotorSimple.Direction.REVERSE);
+        drives[0].setDirection(DcMotorSimple.Direction.REVERSE);
 
         for (DcMotorEx drive : drives) {
             drive.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
@@ -104,16 +103,11 @@ public class SwerveDrivetrain {
 
     /* ======================== DRIVE LOOP ======================== */
 
-    public void drive() {
+    public void drive(double xIn, double yIn, double rx) {
 
         double now = System.currentTimeMillis() / 1000.0;
         double dt = now - lastTime;
         lastTime = now;
-
-        // ---------- Inputs ----------
-        double xIn = deadzone(-gamepad1.left_stick_y, STICK_DEAD);
-        double yIn = deadzone(gamepad1.left_stick_x, STICK_DEAD);
-        double rx  = deadzone(gamepad1.right_stick_x, STICK_DEAD);
 
         boolean driveEnabled =
                 Math.abs(xIn) > DRIVE_EPS ||
@@ -138,9 +132,6 @@ public class SwerveDrivetrain {
             delaying = true;
             delayStartMs = System.currentTimeMillis();
         }
-
-        wasTranslating = translating;
-        wasRotating = rotating;
 
         double[] rot_speeds = new double[4];
         double[] rot_angles = new double[4];
@@ -316,7 +307,7 @@ public class SwerveDrivetrain {
         return SERVO_CENTER[module] + Math.toDegrees(angleRad) * DEG_TO_SERVO;
     }
 
-    private double deadzone(double v, double z) {
+    public double deadzone(double v, double z) {
         if (Math.abs(v) < z) return 0;
         double s = Math.signum(v);
         v = (Math.abs(v) - z) / (1.0 - z);

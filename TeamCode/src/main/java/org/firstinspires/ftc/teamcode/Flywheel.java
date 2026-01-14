@@ -22,6 +22,7 @@ public class Flywheel {
     private long inRangeStartTime = 0;
     private double targetVelocity = 0;
     double lastVelocity = 0;
+    boolean isPreSpooling = false;
 
     public Flywheel(HardwareMap hardwareMap, double kS, double kV, double kP, double kD) {
         topShooter = hardwareMap.get(DcMotorEx.class, "topShooter");
@@ -107,12 +108,14 @@ public class Flywheel {
         inRangeStartTime = 0;
     }
 
-    public void initiateSpinning() {
+    public void initiateSpinning(boolean preSpooling) {
         if (!shouldBeSpinning) {
             inRangeStartTime = System.currentTimeMillis();
         }
 
         shouldBeSpinning = true;
+
+        isPreSpooling = preSpooling;
     }
 
     public boolean shouldBeSpinning() {
@@ -140,7 +143,7 @@ public class Flywheel {
 
         lastVelocity = getVelocity();
 
-        return error < 100 && accel < 15;
+        return error < 50 && accel < 15;
     }
 
     public double getCurrent(CurrentUnit currentUnit) {
