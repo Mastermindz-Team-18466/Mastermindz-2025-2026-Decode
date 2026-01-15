@@ -22,7 +22,7 @@ public class Flywheel {
     private long inRangeStartTime = 0;
     private double targetVelocity = 0;
     double lastVelocity = 0;
-    boolean isPreSpooling = false;
+    public boolean isPreSpooling = false;
 
     public Flywheel(HardwareMap hardwareMap, double kS, double kV, double kP, double kD) {
         topShooter = hardwareMap.get(DcMotorEx.class, "topShooter");

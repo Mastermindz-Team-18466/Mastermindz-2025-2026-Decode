@@ -25,7 +25,7 @@ public class SwerveDrivetrain {
             0.5, // FL
             0.5, // FR
             0.37, // BL
-            0.540  // BR
+            0.545  // BR
     };
     private static final double DEG_TO_SERVO = 0.287 / 90.0;
 
@@ -44,7 +44,7 @@ public class SwerveDrivetrain {
     public static double kP = 1;
     public static double kI = 0.0;
     public static double kD = 0.000005;
-    public static double kMovingP = 0.025;
+    public static double kMovingP = 0.1;
 
     /* ======================== HARDWARE ======================== */
 
@@ -215,7 +215,7 @@ public class SwerveDrivetrain {
         }
 
         // ---------- Drive scaling ----------
-        double translationalMag = Math.hypot(-gamepad1.left_stick_y, gamepad1.left_stick_x);
+        double translationalMag = Math.hypot(xIn, yIn);
         double rotationalMag = Math.abs(rx);
 
         double commandMag = translating ? translationalMag : rotationalMag;
