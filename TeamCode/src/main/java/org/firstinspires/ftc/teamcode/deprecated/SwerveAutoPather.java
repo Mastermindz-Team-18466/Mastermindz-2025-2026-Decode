@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.deprecated;
 
 import static java.lang.Math.*;
 
@@ -8,6 +8,8 @@ import java.util.Queue;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
+import org.firstinspires.ftc.teamcode.PinpointWrapper;
+import org.firstinspires.ftc.teamcode.SwerveDrivetrain;
 
 public class SwerveAutoPather {
 

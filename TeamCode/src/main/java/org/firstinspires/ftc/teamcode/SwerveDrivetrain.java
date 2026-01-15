@@ -8,6 +8,8 @@ import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
 
+import org.firstinspires.ftc.robotcore.external.Telemetry;
+
 @Config
 public class SwerveDrivetrain {
 
@@ -316,5 +318,11 @@ public class SwerveDrivetrain {
 
     private double clamp(double v, double min, double max) {
         return Math.max(min, Math.min(max, v));
+    }
+
+    public void telemMotorSpeeds(Telemetry telemetry) {
+        for (int i = 0; i < drives.length; i++) {
+            telemetry.addData("Drive " + i, "%.2f", drives[i].getPower());
+        }
     }
 }
