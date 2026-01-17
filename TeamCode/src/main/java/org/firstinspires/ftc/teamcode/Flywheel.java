@@ -28,8 +28,8 @@ public class Flywheel {
         topShooter = hardwareMap.get(DcMotorEx.class, "topShooter");
         bottomShooter = hardwareMap.get(DcMotorEx.class, "bottomShooter");
 
-        topShooter.setDirection(DcMotorSimple.Direction.REVERSE);
-        bottomShooter.setDirection(DcMotorSimple.Direction.FORWARD);
+        topShooter.setDirection(DcMotorSimple.Direction.FORWARD);
+        bottomShooter.setDirection(DcMotorSimple.Direction.REVERSE);
 
         topShooter.setMode(DcMotorEx.RunMode.RUN_WITHOUT_ENCODER);
         bottomShooter.setZeroPowerBehavior(DcMotorEx.ZeroPowerBehavior.FLOAT);
@@ -93,7 +93,7 @@ public class Flywheel {
     }
 
     public double getVelocity() {
-        return topShooter.getVelocity();
+        return -topShooter.getVelocity();
     }
 
     public void setPower(double power) {
@@ -143,7 +143,7 @@ public class Flywheel {
 
         lastVelocity = getVelocity();
 
-        return error < 50 && accel < 15;
+        return error < 80 && accel < 20;
     }
 
     public double getCurrent(CurrentUnit currentUnit) {

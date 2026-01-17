@@ -30,7 +30,7 @@ public class PinpointWrapper {
         configurePinpoint(xOffset, yOffset, DistanceUnit.MM);
 
         this.startPose = startPose;
-        pinpoint.recalibrateIMU();
+        pinpoint.resetPosAndIMU();
 
         initTimer.reset();
         waitingToSetPose = true;

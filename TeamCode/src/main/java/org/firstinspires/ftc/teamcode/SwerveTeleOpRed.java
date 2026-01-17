@@ -14,9 +14,9 @@ import com.qualcomm.robotcore.hardware.Gamepad;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 
-@TeleOp(name = "TeleOp", group = "Concept")
+@TeleOp(name = "TeleOp Red", group = "Concept")
 @Config
-public class SwerveTeleOp extends OpMode {
+public class SwerveTeleOpRed extends OpMode {
     private static Pose2D savedPose =
             new Pose2D(DistanceUnit.INCH, 0, 20, DEGREES, 180);
     private Flywheel flywheel;
@@ -70,13 +70,10 @@ public class SwerveTeleOp extends OpMode {
         Pose2D initPose;
 
         if (gamepad2.cross) {
-            initPose = new Pose2D(DistanceUnit.INCH, 0, 20, DEGREES, 180);
-            savedPose = initPose;
+            odo = new PinpointWrapper(hardwareMap, savedPose);
         } else {
-            initPose = savedPose;
+            odo = new PinpointWrapper(hardwareMap);
         }
-
-        odo = new PinpointWrapper(hardwareMap, initPose);
 
     }
 
@@ -103,7 +100,7 @@ public class SwerveTeleOp extends OpMode {
 
         swerve.drive(swerve.deadzone(-gamepad1.left_stick_y, STICK_DEAD),
                 swerve.deadzone(gamepad1.left_stick_x, STICK_DEAD),
-                swerve.deadzone(gamepad1.right_stick_x, STICK_DEAD));
+                swerve.deadzone(gamepad1.right_stick_x, STICK_DEAD), false);
 
         Pose2D pose = odo.getRobotPos();
 
@@ -190,7 +187,7 @@ public class SwerveTeleOp extends OpMode {
 
         LLResult llresult = limelight.getLatestResult();
 
-        double turretTargetAngle = turret.calculateTargetAngle(robotX, robotY, robotHeading);
+        double turretTargetAngle = turret.calculateTargetAngleRed(robotX, robotY, robotHeading);
 
         boolean hasVisionTarget = llresult != null && llresult.isValid();
 

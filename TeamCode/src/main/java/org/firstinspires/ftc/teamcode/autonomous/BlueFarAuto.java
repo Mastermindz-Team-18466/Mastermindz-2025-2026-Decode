@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.testing;
+package org.firstinspires.ftc.teamcode.autonomous;
 
 import static org.firstinspires.ftc.robotcore.external.navigation.AngleUnit.DEGREES;
 import static java.lang.Math.*;
@@ -20,13 +20,14 @@ import org.firstinspires.ftc.teamcode.SwerveDrivetrain;
 import org.firstinspires.ftc.teamcode.Transfer;
 import org.firstinspires.ftc.teamcode.TurretController;
 
-@Autonomous(name = "Robot-Centric Auto (Steps)")
+@Autonomous(name = "Blue Far Auto")
 @Config
-public class ExampleAuto extends OpMode {
+public class BlueFarAuto extends OpMode {
 
     /* ===== TUNABLES ===== */
     public static double kP_XY = 0.01;
-    public static double MAX_POWER = 0.75;
+    public static double kP_heading = 0.005;
+    public static double MAX_POWER = 1;
     public static double POS_TOL_IN = 10;
 
     /* ===== HARDWARE ===== */
@@ -53,6 +54,7 @@ public class ExampleAuto extends OpMode {
     /* ===== DRIVE COMMANDS ===== */
     private double xCmd = 0;
     private double yCmd = 0;
+    private double rxCmd = 0;
 
     boolean autoShoot = false;
     boolean flywheelRequested = false;
@@ -63,14 +65,20 @@ public class ExampleAuto extends OpMode {
     public static double flywheelV = 0.006;
     public static double flywheelTPS = 1000;
     public static double turretKp = 0.0005;
+    boolean initTargetSet = false;
+    boolean overrideTransfer = false;
+    public static Pose2D savedPose;
 
     @Override
     public void init() {
         swerve = new SwerveDrivetrain(hardwareMap, gamepad1, gamepad2);
 
+        setRobotCentricTargetInit(0, 0);
+        driveToTargetInit(true);
+
         odo = new PinpointWrapper(
                 hardwareMap,
-                new Pose2D(DistanceUnit.INCH, 0, 20, AngleUnit.DEGREES, -90)
+                new Pose2D(DistanceUnit.INCH, 23.5 * 6, -20, AngleUnit.DEGREES, 90)
         );
 
         intake = new Intake(hardwareMap);
@@ -87,10 +95,22 @@ public class ExampleAuto extends OpMode {
         transfer = new Transfer(hardwareMap);
         hood = new Hood(hardwareMap);
     }
+    @Override
+    public void init_loop() {
+        if (!initTargetSet) {
+            setRobotCentricTargetInit(0, 0);
+            initTargetSet = true;
+        }
+        driveToTargetInit(true);
+    }
+
+    @Override
+    public void start() {
+        limelight.start();
+    }
 
     @Override
     public void loop() {
-
         if (!initialized) {
             hood.setPosition(0);
             initialized = true;
@@ -137,16 +157,21 @@ public class ExampleAuto extends OpMode {
             turretAutoEnabled = false;
         }
 
-        switch (step) {
+        if (overrideTransfer) {
+            transfer.start();
+        }
 
-            case 1: // DIAGONAL
+        switch (step) {
+            case 1:
                 if (!started) {
+                    turretAutoEnabled = true;
+                    triangle();
                     square();
-                    setRobotCentricTarget(57, -20);
+                    setRobotCentricTarget(0, 0);
                     started = true;
                 }
 
-                if (driveToTarget()) {
+                if (driveToTarget(false)) {
                     cross();
                     waitStartTime = now();
                     started = false;
@@ -154,10 +179,16 @@ public class ExampleAuto extends OpMode {
                 }
                 break;
 
-            case 2: // WAIT
-                if (now() - waitStartTime >= 3.0) {
+            case 2:
+                turnToStraight();
+
+                if (now() - waitStartTime >= 3.5) {
+                    overrideTransfer = true;
+                }
+
+                if (now() - waitStartTime >= 4.0) {
                     circle();
-                    setRobotCentricTarget(0, 45);
+                    setRobotCentricTarget(0, -45);
                     started = true;
                     step = 3;
                 }
@@ -165,31 +196,130 @@ public class ExampleAuto extends OpMode {
 
             case 3: // FORWARD
                 if (!started) {
-                    setRobotCentricTarget(0, 45);
+                    setRobotCentricTarget(0, -45);
                     started = true;
                 }
 
-                if (driveToTarget()) {
+                if (driveToTarget(false)) {
+                    waitStartTime = now();
                     started = false;
                     step = 4;
                 }
                 break;
 
-            case 4: // DONE
+            case 4: // WAIT 0.5 SEC
+                if (now() - waitStartTime >= 0.5) {
+                    turretAutoEnabled = true;
+                    triangle();
+                    setRobotCentricTarget(0, 45);
+                    started = true;
+                    step = 5;
+                }
+                break;
+
+            case 5: // BACKWARD 6
+                if (!started) {
+                    turretAutoEnabled = true;
+                    triangle();
+                    setRobotCentricTarget(0, 45);
+                    started = true;
+                }
+
+                if (driveToTarget(false)) {
+                    cross();
+                    waitStartTime = now();
+                    started = false;
+                    step = 6;
+                }
+                break;
+
+            case 6: // WAIT
+                turnToStraight();
+
+                if (now() - waitStartTime >= 3.5) {
+                    overrideTransfer = true;
+                }
+
+                if (now() - waitStartTime >= 4.0) {
+                    circle();
+                    setRobotCentricTarget(0, -45);
+                    started = true;
+                    step = 7;
+                }
+                break;
+
+            case 7: // FORWARD
+                if (!started) {
+                    setRobotCentricTarget(0, -45);
+                    started = true;
+                }
+
+                if (driveToTarget(false)) {
+                    waitStartTime = now();
+                    started = false;
+                    step = 8;
+                }
+                break;
+
+            case 8: // WAIT 0.5 SEC
+                if (now() - waitStartTime >= 0.5) {
+                    turretAutoEnabled = true;
+                    triangle();
+                    setRobotCentricTarget(0, 45);
+                    started = true;
+                    step = 9;
+                }
+                break;
+
+            case 9: // BACKWARD 9
+                if (!started) {
+                    turretAutoEnabled = true;
+                    triangle();
+                    setRobotCentricTarget(0, 45);
+                    started = true;
+                }
+
+                if (driveToTarget(false)) {
+                    cross();
+                    waitStartTime = now();
+                    started = false;
+                    step = 10;
+                }
+                break;
+
+            case 10: // WAIT
+                turnToStraight();
+
+                if (now() - waitStartTime >= 3.5) {
+                    overrideTransfer = true;
+                }
+
+                if (now() - waitStartTime >= 4.0) {
+                    circle();
+                    started = true;
+                    step = 11;
+                }
+                break;
+
+            case 11: // DONE
                 square();
-                swerve.drive(0, 0, 0);
+                swerve.drive(0, 0, 0, false);
                 break;
         }
 
         LLResult ll = limelight.getLatestResult();
+        telemetry.addData("Limelight valid", ll != null && ll.isValid());
+        if (ll != null) telemetry.addData("Limelight tx", ll.getTx());
+
         double turretTargetAngle =
-                turret.calculateTargetAngle(robotX, robotY, robotHeading);
+                turret.calculateTargetAngleBlue(robotX, robotY, robotHeading);
 
         if (turretAutoEnabled) {
             if (ll != null && ll.isValid()) {
                 turret.updateFromTx(ll.getTx());
             } else {
-                turret.holdPosition();
+                turret.setPosition(
+                        turret.positionFromAngle(turretTargetAngle));
             }
         } else {
             turret.setPosition(
@@ -197,11 +327,22 @@ public class ExampleAuto extends OpMode {
             );
         }
 
+        Pose2D pos = odo.getRobotPos();
+
         swerve.telemMotorSpeeds(telemetry);
         telemetry.addData("Step", step);
         telemetry.addData("xCmd", xCmd);
         telemetry.addData("yCmd", yCmd);
+        telemetry.addData("heading", pos.getHeading(DEGREES));
+
         telemetry.update();
+    }
+
+    @Override
+    public void stop() {
+        if (odo != null) {
+            savedPose = odo.getRobotPos();
+        }
     }
 
     private void setRobotCentricTarget(double xInches, double yInches) {
@@ -212,7 +353,9 @@ public class ExampleAuto extends OpMode {
         yTarget = yInches;
     }
 
-    private boolean driveToTarget() {
+
+
+    private boolean driveToTarget(boolean stop) {
         Pose2D p = odo.getRobotPos();
 
         double xErr = xTarget + (p.getX(DistanceUnit.INCH) - startX);
@@ -221,10 +364,54 @@ public class ExampleAuto extends OpMode {
         xCmd = clamp(xErr * kP_XY, -MAX_POWER, MAX_POWER);
         yCmd = clamp(yErr * kP_XY, -MAX_POWER, MAX_POWER);
 
-        swerve.drive(yCmd, xCmd, 0);
+        swerve.drive(yCmd, xCmd, 0, stop);
 
         if (abs(xErr) < POS_TOL_IN && abs(yErr) < POS_TOL_IN) {
-            swerve.drive(0, 0, 0);
+            swerve.drive(0, 0, 0, stop);
+            return true;
+        }
+        return false;
+    }
+
+    private boolean turnToStraight() {
+        Pose2D p = odo.getRobotPos();
+
+        double headingErr = (p.getHeading(DEGREES) - 90);
+
+        rxCmd = clamp(headingErr * kP_heading, -MAX_POWER, MAX_POWER);
+
+        swerve.drive(0, 0, rxCmd, false);
+
+        if (abs(headingErr) < 1) {
+            swerve.drive(0, 0, 0, false);
+            return true;
+        }
+        return false;
+    }
+
+    private void setRobotCentricTargetInit(double xInches, double yInches) {
+        Pose2D p = new Pose2D(DistanceUnit.INCH, 23.5 * 6, -20, DEGREES, 90);
+        startX = p.getX(DistanceUnit.INCH);
+        startY = p.getY(DistanceUnit.INCH);
+        xTarget = xInches;
+        yTarget = yInches;
+    }
+
+
+
+    private boolean driveToTargetInit(boolean stop) {
+        Pose2D p = new Pose2D(DistanceUnit.INCH, 23.5 * 6, -20, DEGREES, 90);
+
+        double xErr = xTarget + (p.getX(DistanceUnit.INCH) - startX);
+        double yErr = yTarget + (p.getY(DistanceUnit.INCH) - startY);
+
+        xCmd = clamp(xErr * kP_XY, -MAX_POWER, MAX_POWER);
+        yCmd = clamp(yErr * kP_XY, -MAX_POWER, MAX_POWER);
+
+        swerve.drive(yCmd, xCmd, 0, stop);
+
+        if (abs(xErr) < POS_TOL_IN && abs(yErr) < POS_TOL_IN) {
+            swerve.drive(0, 0, 0, stop);
             return true;
         }
         return false;
@@ -263,5 +450,11 @@ public class ExampleAuto extends OpMode {
         transfer.stop();
         flywheel.stop();
         turretAutoEnabled = false;
+        overrideTransfer = false;
+    }
+
+    private void triangle() {
+        flywheelRequested = true;
+        flywheel.initiateSpinning(true);
     }
 }

@@ -55,9 +55,23 @@ public class TurretController {
         position = turretLeft.getPosition();
     }
 
-    public double calculateTargetAngle(double robotX, double robotY, double robotHeading) {
+    public double calculateTargetAngleRed(double robotX, double robotY, double robotHeading) {
         double dx = -robotX;
         double dy = -robotY;
+
+        double fieldAngleDeg = Math.toDegrees(Math.atan2(dy, dx));
+
+        double targetTurretAngle = fieldAngleDeg - robotHeading;
+
+        while (targetTurretAngle > 180) targetTurretAngle -= 360;
+        while (targetTurretAngle < -180) targetTurretAngle += 360;
+
+        return targetTurretAngle;
+    }
+
+    public double calculateTargetAngleBlue(double robotX, double robotY, double robotHeading) {
+        double dx = -robotX;
+        double dy = 144 - robotY;
 
         double fieldAngleDeg = Math.toDegrees(Math.atan2(dy, dx));
 

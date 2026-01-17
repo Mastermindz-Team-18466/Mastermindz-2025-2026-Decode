@@ -25,7 +25,7 @@ public class SwerveDrivetrain {
             0.5, // FL
             0.5, // FR
             0.37, // BL
-            0.545  // BR
+            0.45  // BR
     };
     private static final double DEG_TO_SERVO = 0.287 / 90.0;
 
@@ -88,6 +88,7 @@ public class SwerveDrivetrain {
         steers[3] = hardwareMap.get(Servo.class, "brSteer");
 
         drives[2].setDirection(DcMotorSimple.Direction.REVERSE);
+        drives[3].setDirection(DcMotorSimple.Direction.REVERSE);
         drives[0].setDirection(DcMotorSimple.Direction.REVERSE);
 
         for (DcMotorEx drive : drives) {
@@ -105,7 +106,7 @@ public class SwerveDrivetrain {
 
     /* ======================== DRIVE LOOP ======================== */
 
-    public void drive(double xIn, double yIn, double rx) {
+    public void drive(double xIn, double yIn, double rx, boolean stop) {
 
         double now = System.currentTimeMillis() / 1000.0;
         double dt = now - lastTime;
@@ -261,7 +262,7 @@ public class SwerveDrivetrain {
 
             if (!gamepad1.right_bumper &&
                     driveEnabled &&
-                    System.currentTimeMillis() - delayStartMs > STEER_DELAY_MS) {
+                    System.currentTimeMillis() - delayStartMs > STEER_DELAY_MS && !stop) {
 
                 drives[i].setPower(speed * scaledPower + (speed >= 0 ? 1 : -1) * MOTOR_MIN);
                 delaying = false;
