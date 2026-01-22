@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.subsystems;
 
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -93,7 +93,7 @@ public class Flywheel {
     }
 
     public double getVelocity() {
-        return -topShooter.getVelocity();
+        return bottomShooter.getVelocity();
     }
 
     public void setPower(double power) {
@@ -137,13 +137,22 @@ public class Flywheel {
     public void resetStabilityTimer() {
         inRangeStartTime = System.currentTimeMillis();
     }
-    public boolean isReadyToShoot() {
+    public boolean isReadyToShootAuto() {
         double error = Math.abs(getVelocity() - targetVelocity);
         double accel = Math.abs(getVelocity() - lastVelocity);
 
         lastVelocity = getVelocity();
 
         return error < 80 && accel < 20;
+    }
+
+    public boolean isReadyToShoot() {
+        double error = Math.abs(getVelocity() - targetVelocity);
+        double accel = Math.abs(getVelocity() - lastVelocity);
+
+        lastVelocity = getVelocity();
+
+        return error < 60 && accel < 15;
     }
 
     public double getCurrent(CurrentUnit currentUnit) {

@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.subsystems;
 
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -16,16 +16,16 @@ public class SwerveDrivetrain {
     /* ======================== CONSTANTS ======================== */
 
     // Geometry
-    private static final double TRACK_WIDTH = 17.0;
-    private static final double WHEEL_BASE  = 17.0;
+    private static final double TRACK_WIDTH = 13.7;
+    private static final double WHEEL_BASE  = 13.7;
     private static final double R = Math.hypot(TRACK_WIDTH, WHEEL_BASE);
 
     // Servo calibration
     private static final double[] SERVO_CENTER = {
-            0.5, // FL
+            0.49, // FL
             0.5, // FR
-            0.37, // BL
-            0.45  // BR
+            0.375, // BL
+            0.36  // BR
     };
     private static final double DEG_TO_SERVO = 0.287 / 90.0;
 
@@ -44,7 +44,7 @@ public class SwerveDrivetrain {
     public static double kP = 1;
     public static double kI = 0.0;
     public static double kD = 0.000005;
-    public static double kMovingP = 0.1;
+    public static double kMovingP = 1;
 
     /* ======================== HARDWARE ======================== */
 
@@ -87,7 +87,6 @@ public class SwerveDrivetrain {
         steers[2] = hardwareMap.get(Servo.class, "blSteer");
         steers[3] = hardwareMap.get(Servo.class, "brSteer");
 
-        drives[2].setDirection(DcMotorSimple.Direction.REVERSE);
         drives[3].setDirection(DcMotorSimple.Direction.REVERSE);
         drives[0].setDirection(DcMotorSimple.Direction.REVERSE);
 

@@ -1,6 +1,4 @@
-package org.firstinspires.ftc.teamcode;
-
-import androidx.annotation.NonNull;
+package org.firstinspires.ftc.teamcode.subsystems;
 
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
@@ -41,6 +39,10 @@ public class PinpointWrapper {
 
         configurePinpoint(xOffset, yOffset, DistanceUnit.MM);
 
+        pinpoint.recalibrateIMU();
+    }
+
+    public void recalibrateIMU() {
         pinpoint.recalibrateIMU();
     }
 

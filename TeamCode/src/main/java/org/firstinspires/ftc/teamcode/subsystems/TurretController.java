@@ -1,12 +1,7 @@
-package org.firstinspires.ftc.teamcode;
-
-import static org.firstinspires.ftc.robotcore.external.navigation.AngleUnit.DEGREES;
+package org.firstinspires.ftc.teamcode.subsystems;
 
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
-
-import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 
 public class TurretController {
     private final Servo turretLeft;
@@ -29,7 +24,7 @@ public class TurretController {
     public void updateFromTx(double tx) {
         if (Math.abs(tx) > deadzone) {
             position += kP * tx;
-            position = clamp(position, 0.05, 0.95);
+            position = clamp(position, 0, 1);
             turretLeft.setPosition(position);
             turretRight.setPosition(position);
         }
@@ -71,7 +66,7 @@ public class TurretController {
 
     public double calculateTargetAngleBlue(double robotX, double robotY, double robotHeading) {
         double dx = -robotX;
-        double dy = 144 - robotY;
+        double dy = 112 - robotY;
 
         double fieldAngleDeg = Math.toDegrees(Math.atan2(dy, dx));
 

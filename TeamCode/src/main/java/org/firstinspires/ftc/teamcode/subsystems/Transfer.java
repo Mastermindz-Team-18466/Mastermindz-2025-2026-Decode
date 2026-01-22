@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.subsystems;
 
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -13,10 +13,11 @@ public class Transfer {
     }
 
     public void stop() {
-        transfer.setPower(-0.4);
+        transfer.setPower(0.1);
     }
 
     public void start() {
         transfer.setPower(-1);
     }
+    public void reverse() {transfer.setPower(1);}
 }
