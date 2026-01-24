@@ -59,6 +59,8 @@ public class SwerveTeleOpRed extends OpMode {
     boolean shotOnce = false;
     boolean turretLock = false;
     boolean overrideLL = false;
+    public double minimumRPM = 0;
+    int lloffset = 0;
 
     @Override
     public void init() {
@@ -86,6 +88,8 @@ public class SwerveTeleOpRed extends OpMode {
         } else {
             odo = new PinpointWrapper(hardwareMap);
         }
+
+        minimumRPM = 1100;
     }
 
     @Override
@@ -130,10 +134,20 @@ public class SwerveTeleOpRed extends OpMode {
 
         flywheelTPS = Math.min(1600, Math.max(900, flywheelTPS * .96));
 
-        if (!flywheel.isPreSpooling) {
+        if (!flywheel.isPreSpooling && autoShoot) {
             flywheel.setTargetVelocity(flywheelTPS);
         } else {
-            flywheel.setTargetVelocity(1000);
+            flywheel.setTargetVelocity(minimumRPM);
+        }
+
+        if (currentGamepad2.right_bumper && !previousGamepad2.right_bumper) {
+            hood.setPosition(0.05);
+            lloffset = -2;
+        }
+
+        if (currentGamepad2.left_bumper && !previousGamepad2.left_bumper) {
+            hood.setPosition(0);
+            lloffset = 0;
         }
 
         previousGamepad1.copy(currentGamepad1);
@@ -145,11 +159,10 @@ public class SwerveTeleOpRed extends OpMode {
         double measuredVel = flywheel.getVelocity();
         double power = flywheel.update(flywheel.getTargetVelocity(), measuredVel);
 
-        if (flywheel.shouldBeSpinning()) {
-            flywheel.setPower(power);
-        }
+        flywheel.setPower(power);
 
         if (currentGamepad1.triangle && !previousGamepad1.triangle) {
+            minimumRPM = (minimumRPM == 1100) ? 0 : 1100;
             flywheelRequested = true;
             flywheel.initiateSpinning(true);
         }
@@ -184,7 +197,7 @@ public class SwerveTeleOpRed extends OpMode {
 
         if (turretAutoEnabled) {
             if (hasVisionTarget) {
-                turret.updateFromTx(llresult.getTx());
+                turret.updateFromTx(llresult.getTx() - lloffset);
                 telemetry.addData("LL Target X Offset:", llresult.getTx());
                 telemetry.addData("LL Target Y Offset:", llresult.getTy());
             } else {
@@ -197,14 +210,13 @@ public class SwerveTeleOpRed extends OpMode {
         if (flywheelRequested) {
             flywheel.setPower(power);
 
-            if (((autoShoot && flywheel.isReadyToShoot()) || (autoShoot && shotOnce)) && (overrideLL || abs(llresult.getTx()) < 1.5)) {
+            if (((autoShoot && flywheel.isReadyToShoot()) || (autoShoot && shotOnce)) && (overrideLL || abs(llresult.getTx() - lloffset) < 1.5)) {
                 transfer.start();
                 shotOnce = true;
             } else {
                 transfer.stop();
             }
         } else {
-            flywheel.stop();
             transfer.stop();
             turretAutoEnabled = false;
         }
@@ -213,8 +225,16 @@ public class SwerveTeleOpRed extends OpMode {
             flywheelRequested = false;
             autoShoot = false;
             transfer.stop();
-            flywheel.stop();
             turretAutoEnabled = false;
+        }
+
+        if (currentGamepad1.dpad_up && !previousGamepad1.dpad_up) {
+            odo.setPosition(new Pose2D(DistanceUnit.INCH, 13.3, -4.08, DEGREES, -59.0));
+            try {
+                Thread.sleep(250);
+            } catch (InterruptedException e) {
+                throw new RuntimeException(e);
+            }
         }
 
         if (currentGamepad2.dpad_up && !previousGamepad2.dpad_up) hood.changePositionBy(0.01);

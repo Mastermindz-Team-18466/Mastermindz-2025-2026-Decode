@@ -7,6 +7,7 @@ import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
@@ -24,20 +25,20 @@ import org.firstinspires.ftc.teamcode.autonomous.builder.Path;
 public class BlueBaseAuto extends OpMode {
 
     /* ===== TUNABLES ===== */
-    public static double kP_XY = 0.01;
-    public static double kP_heading = 0.005;
+    public static double kP_XY = 0.04;
+    public static double kP_heading = 0.008;
     public static double MAX_POWER = 1;
-    public static double POS_TOL_IN = 10;
+    public static double POS_TOL_IN = 7;
 
     /* ===== HARDWARE ===== */
     private SwerveDrivetrain swerve;
-    private PinpointWrapper odo;
+    protected PinpointWrapper odo;
     private Intake intake;
     private TurretController turret;
     private Limelight3A limelight;
     private Flywheel flywheel;
     private Transfer transfer;
-    private Hood hood;
+    protected Hood hood;
 
     /* ===== STEP MACHINE ===== */
     private int step = 1;
@@ -49,6 +50,11 @@ public class BlueBaseAuto extends OpMode {
     private double yTarget = 0;
     private double startX = 0;
     private double startY = 0;
+
+    protected double turretOffset = 0;
+
+    private final ElapsedTime stopTimer = new ElapsedTime();
+    private boolean stopPhase = true;
 
     /* ===== DRIVE COMMANDS ===== */
     private double xCmd = 0;
@@ -63,20 +69,16 @@ public class BlueBaseAuto extends OpMode {
     public static double flywheelS = 0.4;
     public static double flywheelV = 0.006;
     public static double flywheelTPS = 1000;
-    public static double turretKp = 0.0005;
+    public static double turretKp = 0.0003;
     boolean initTargetSet = false;
-    public boolean overrideTransfer = false;
     public static Pose2D savedPose;
+
     public Path path;
+    boolean shotOnce = false;
 
     @Override
     public void init() {
         swerve = new SwerveDrivetrain(hardwareMap, gamepad1, gamepad2);
-
-        odo = new PinpointWrapper(
-                hardwareMap,
-                new Pose2D(DistanceUnit.INCH, 0, 112 - 15, AngleUnit.DEGREES, 90)
-        );
 
         intake = new Intake(hardwareMap);
 
@@ -108,12 +110,13 @@ public class BlueBaseAuto extends OpMode {
 
     @Override
     public void loop() {
+        odo.updateInitDelay();
+
         if (!initialized) {
             hood.setPosition(0);
             initialized = true;
         }
 
-        odo.updateInitDelay();
         odo.readPinpoint();
 
         flywheel.updateCoefficients(flywheelS, flywheelV, 0.03, 0);
@@ -145,26 +148,12 @@ public class BlueBaseAuto extends OpMode {
         telemetry.addData("Limelight valid", ll != null && ll.isValid());
         if (ll != null) telemetry.addData("Limelight tx", ll.getTx());
 
-        double turretTargetAngle =
-                turret.calculateTargetAngleBlue(robotX, robotY, robotHeading);
-
-        if (turretAutoEnabled) {
-            if (ll != null && ll.isValid()) {
-                turret.updateFromTx(ll.getTx());
-            } else {
-                turret.setPosition(
-                        turret.positionFromAngle(turretTargetAngle));
-            }
-        } else {
-            turret.setPosition(
-                    turret.positionFromAngle(turretTargetAngle)
-            );
-        }
-
         if (flywheelRequested) {
             flywheel.setPower(power);
-            if (autoShoot && flywheel.isReadyToShoot() && abs(ll.getTx()) < 1) {
+
+            if ((autoShoot && flywheel.isReadyToShoot()) || (autoShoot && shotOnce)) {
                 transfer.start();
+                shotOnce = true;
             } else {
                 transfer.stop();
             }
@@ -174,18 +163,29 @@ public class BlueBaseAuto extends OpMode {
             turretAutoEnabled = false;
         }
 
-        if (overrideTransfer) {
-            transfer.start();
+        LLResult llresult = limelight.getLatestResult();
+
+        double turretTargetAngle = turret.calculateTargetAngleBlue(robotX, robotY, robotHeading);
+
+        boolean hasVisionTarget = llresult != null && llresult.isValid();
+
+        if (turretAutoEnabled) {
+            if (hasVisionTarget) {
+                turret.updateFromTx(llresult.getTx() - turretOffset);
+                telemetry.addData("LL Target X Offset:", llresult.getTx());
+                telemetry.addData("LL Target Y Offset:", llresult.getTy());
+            } else {
+                turret.holdPosition();
+            }
+        } else {
+            turret.setPosition(turret.positionFromAngle(turretTargetAngle));
         }
 
-        Pose2D pos = odo.getRobotPos();
-
         swerve.telemMotorSpeeds(telemetry);
-        telemetry.addData("Step", step);
+        telemetry.addData("Path index", path.getIndex());
         telemetry.addData("xCmd", xCmd);
         telemetry.addData("yCmd", yCmd);
-        telemetry.addData("heading", pos.getHeading(DEGREES));
-
+        telemetry.addData("heading", robotHeading);
         telemetry.update();
     }
 
@@ -204,16 +204,19 @@ public class BlueBaseAuto extends OpMode {
         yTarget = yInches;
     }
 
-
-
-    public boolean driveToTarget(boolean stop) {
+    public boolean driveToTarget(boolean stop, boolean slowDown) {
         Pose2D p = odo.getRobotPos();
 
         double xErr = xTarget - (p.getX(DistanceUnit.INCH) - startX);
         double yErr = yTarget - (p.getY(DistanceUnit.INCH) - startY);
 
-        xCmd = clamp(xErr * kP_XY, -MAX_POWER, MAX_POWER);
-        yCmd = clamp(yErr * kP_XY, -MAX_POWER, MAX_POWER);
+        if (slowDown) {
+            xCmd = clamp(xErr * kP_XY * .2, -MAX_POWER, MAX_POWER);
+            yCmd = clamp(yErr * kP_XY * .2, -MAX_POWER, MAX_POWER);
+        } else {
+            xCmd = clamp(xErr * kP_XY, -MAX_POWER, MAX_POWER);
+            yCmd = clamp(yErr * kP_XY, -MAX_POWER, MAX_POWER);
+        }
 
         swerve.drive(yCmd, xCmd, 0, stop);
 
@@ -233,7 +236,7 @@ public class BlueBaseAuto extends OpMode {
 
         swerve.drive(0, 0, rxCmd, false);
 
-        if (abs(headingErr) < 1) {
+        if (abs(headingErr) < 5) {
             swerve.drive(0, 0, 0, false);
             return true;
         }
@@ -251,10 +254,10 @@ public class BlueBaseAuto extends OpMode {
 
 
     protected void driveToTargetInit() {
-        Pose2D p = new Pose2D(DistanceUnit.INCH, 0, 144 - 20, DEGREES, 90);
+        Pose2D p = new Pose2D(DistanceUnit.INCH, 0, 112 - 20, DEGREES, 90);
 
-        double xErr = xTarget + (p.getX(DistanceUnit.INCH) - startX);
-        double yErr = yTarget + (p.getY(DistanceUnit.INCH) - startY);
+        double xErr = xTarget - (p.getX(DistanceUnit.INCH) - startX);
+        double yErr = yTarget - (p.getY(DistanceUnit.INCH) - startY);
 
         xCmd = clamp(xErr * kP_XY, -MAX_POWER, MAX_POWER);
         yCmd = clamp(yErr * kP_XY, -MAX_POWER, MAX_POWER);
@@ -275,22 +278,21 @@ public class BlueBaseAuto extends OpMode {
     }
 
     public void square() {
-        if (intake.isSpinning()) intake.stop();
-        else intake.start();
+        if (intake.isSpinning()) {
+            intake.stop();
+        } else {
+            intake.start();
+        }
     }
 
     public void cross() {
-        autoShoot = !autoShoot;
+        autoShoot = true;
 
-        if (autoShoot) {
-            flywheelRequested = true;
-            flywheel.initiateSpinning(false);
-            flywheel.resetStabilityTimer();
-            turretAutoEnabled = true;
-        } else {
-            transfer.stop();
-            turretAutoEnabled = false;
-        }
+        flywheelRequested = true;
+        flywheel.initiateSpinning(false);
+        flywheel.resetStabilityTimer();
+        turretAutoEnabled = true;
+        shotOnce = false;
     }
 
     public void circle() {
@@ -299,7 +301,6 @@ public class BlueBaseAuto extends OpMode {
         transfer.stop();
         flywheel.stop();
         turretAutoEnabled = false;
-        overrideTransfer = false;
     }
 
     public void triangle() {

@@ -18,7 +18,23 @@ public class BluePathBuilder {
                 auto.started = true;
             }
 
-            if (auto.driveToTarget(false)) {
+            if (auto.driveToTarget(false, false)) {
+                auto.started = false;
+                return true;
+            }
+            return false;
+        });
+        return this;
+    }
+
+    public BluePathBuilder move(double strafeRight, double forward, boolean slowDown) {
+        path.add(() -> {
+            if (!auto.started) {
+                auto.setRobotCentricTarget(strafeRight, forward);
+                auto.started = true;
+            }
+
+            if (auto.driveToTarget(false, true)) {
                 auto.started = false;
                 return true;
             }

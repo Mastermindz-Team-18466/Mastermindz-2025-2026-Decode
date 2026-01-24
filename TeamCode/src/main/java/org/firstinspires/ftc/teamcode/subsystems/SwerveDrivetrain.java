@@ -35,7 +35,7 @@ public class SwerveDrivetrain {
     private static final double DRIVE_EPS  = 0.02;
 
     // Drive behavior
-    private static final double MOTOR_MIN = 0.35;
+    private static final double MOTOR_MIN = 0.45;
     private static final long   STEER_DELAY_MS = 500 * 3/4;
     private static final double MAX_SERVO_JUMP = 0.3;
     private static final double ROT_LOCK_ANGLE = Math.toRadians(45);

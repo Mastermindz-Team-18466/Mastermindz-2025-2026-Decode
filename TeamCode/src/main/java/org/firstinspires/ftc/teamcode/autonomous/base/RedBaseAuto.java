@@ -7,6 +7,7 @@ import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
@@ -25,19 +26,19 @@ public class RedBaseAuto extends OpMode {
 
     /* ===== TUNABLES ===== */
     public static double kP_XY = 0.04;
-    public static double kP_heading = 0.01;
+    public static double kP_heading = 0.008;
     public static double MAX_POWER = 1;
-    public static double POS_TOL_IN = 5;
+    public static double POS_TOL_IN = 7;
 
     /* ===== HARDWARE ===== */
     private SwerveDrivetrain swerve;
-    private PinpointWrapper odo;
+    protected PinpointWrapper odo;
     private Intake intake;
     private TurretController turret;
     private Limelight3A limelight;
     private Flywheel flywheel;
     private Transfer transfer;
-    private Hood hood;
+    protected Hood hood;
 
     /* ===== STEP MACHINE ===== */
     private int step = 1;
@@ -49,6 +50,11 @@ public class RedBaseAuto extends OpMode {
     private double yTarget = 0;
     private double startX = 0;
     private double startY = 0;
+
+    protected double turretOffset = 0;
+
+    private final ElapsedTime stopTimer = new ElapsedTime();
+    private boolean stopPhase = true;
 
     /* ===== DRIVE COMMANDS ===== */
     private double xCmd = 0;
@@ -74,11 +80,6 @@ public class RedBaseAuto extends OpMode {
     public void init() {
         swerve = new SwerveDrivetrain(hardwareMap, gamepad1, gamepad2);
 
-        odo = new PinpointWrapper(
-                hardwareMap,
-                new Pose2D(DistanceUnit.INCH, 0, 20, AngleUnit.DEGREES, -90)
-        );
-
         intake = new Intake(hardwareMap);
 
         turret = new TurretController(0.445, turretKp, 0.5, hardwareMap);
@@ -100,7 +101,6 @@ public class RedBaseAuto extends OpMode {
             initTargetSet = true;
         }
         driveToTargetInit();
-        odo.updateInitDelay();
     }
 
     @Override
@@ -110,6 +110,8 @@ public class RedBaseAuto extends OpMode {
 
     @Override
     public void loop() {
+        odo.updateInitDelay();
+
         if (!initialized) {
             hood.setPosition(0);
             initialized = true;
@@ -169,7 +171,7 @@ public class RedBaseAuto extends OpMode {
 
         if (turretAutoEnabled) {
             if (hasVisionTarget) {
-                turret.updateFromTx(llresult.getTx());
+                turret.updateFromTx(llresult.getTx() - turretOffset);
                 telemetry.addData("LL Target X Offset:", llresult.getTx());
                 telemetry.addData("LL Target Y Offset:", llresult.getTy());
             } else {
@@ -209,8 +211,8 @@ public class RedBaseAuto extends OpMode {
         double yErr = yTarget + (p.getY(DistanceUnit.INCH) - startY);
 
         if (slowDown) {
-            xCmd = clamp(xErr * kP_XY * .6, -MAX_POWER, MAX_POWER);
-            yCmd = clamp(yErr * kP_XY * .6, -MAX_POWER, MAX_POWER);
+            xCmd = clamp(xErr * kP_XY * .2, -MAX_POWER, MAX_POWER);
+            yCmd = clamp(yErr * kP_XY * .2, -MAX_POWER, MAX_POWER);
         } else {
             xCmd = clamp(xErr * kP_XY, -MAX_POWER, MAX_POWER);
             yCmd = clamp(yErr * kP_XY, -MAX_POWER, MAX_POWER);
@@ -234,7 +236,7 @@ public class RedBaseAuto extends OpMode {
 
         swerve.drive(0, 0, rxCmd, false);
 
-        if (abs(headingErr) < 1) {
+        if (abs(headingErr) < 5) {
             swerve.drive(0, 0, 0, false);
             return true;
         }

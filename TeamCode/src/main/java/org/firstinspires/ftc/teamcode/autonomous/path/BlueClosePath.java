@@ -1,76 +1,77 @@
 package org.firstinspires.ftc.teamcode.autonomous.path;
 
 import org.firstinspires.ftc.teamcode.autonomous.BlueCloseAuto;
+import org.firstinspires.ftc.teamcode.autonomous.RedCloseAuto;
 import org.firstinspires.ftc.teamcode.autonomous.builder.BluePathBuilder;
 import org.firstinspires.ftc.teamcode.autonomous.builder.Path;
+import org.firstinspires.ftc.teamcode.autonomous.builder.RedPathBuilder;
 
 public class BlueClosePath {
 
     public static Path build(BlueCloseAuto a) {
 
         return new BluePathBuilder(a)
-                .action(() -> a.overrideTransfer = true)
 
                 // ===== DIAGONAL =====
                 .action(a::triangle)
                 .action(a::square)
-                .move(-55, -25)
+                .move(-41, -23, true)
                 .action(a::cross)
 
                 // ===== WAIT + SHOOT =====
                 .turnStraight()
-                .waitSec(2.5)
-                .action(() -> a.overrideTransfer = true)
-                .waitSec(0.5)
+                .waitSec(1.2)
                 .action(a::circle)
 
                 // ===== FORWARD =====
-                .move(0, 45)
-                .waitSec(0.5)
+                .move(-10, 44)
+                .waitSec(1.5)
                 .action(a::triangle)
 
                 // ===== BACKWARD =====
-                .move(0, -45)
+                .move(0, -37)
                 .action(a::cross)
 
                 // ===== WAIT + SHOOT =====
-                .turnStraight()
-                .waitSec(2.5)
-                .action(() -> a.overrideTransfer = true)
-                .waitSec(0.5)
+                .waitSec(1.2)
                 .action(a::circle)
+                .turnStraight()
 
                 // ===== STRAFE TO 2ND =====
-                .move(-30, 0)
-                .move(0, 42)
+                .move(-34, 8, true)
+                .move(0, 41)
                 .waitSec(0.5)
                 .action(a::triangle)
 
                 // ===== BACK =====
                 .move(0, -20)
-                .move(35, -30)
+                .waitSec(0.5)
+                .move(35, -24, true)
                 .action(a::cross)
 
                 // ===== WAIT + SHOOT =====
-                .turnStraight()
-                .waitSec(2.5)
-                .action(() -> a.overrideTransfer = true)
-                .waitSec(0.5)
+                .waitSec(1.2)
                 .action(a::circle)
+                .turnStraight()
 
                 // ===== STRAFE TO 3RD =====
-                .move(-57, 0)
-                .move(0, 39)
+                .move(-60, 10, true)
+                .move(0, 37)
                 .action(a::triangle)
-                .move(57, -39)
+                .move(0, -20, true)
+                .move(55, -19, true)
+                .waitSec(0.5)
                 .action(a::cross)
 
                 // ===== FINAL WAIT =====
+                .waitSec(1.2)
+                .action(a::circle)
                 .turnStraight()
-                .waitSec(3.0)
 
                 // ===== DONE =====
                 .action(a::square)
+
+                .move(-30, 10, true)
 
                 .build();
     }
