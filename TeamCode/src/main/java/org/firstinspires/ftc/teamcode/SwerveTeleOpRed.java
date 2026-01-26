@@ -61,6 +61,7 @@ public class SwerveTeleOpRed extends OpMode {
     boolean overrideLL = false;
     public double minimumRPM = 0;
     int lloffset = 0;
+    double currentLock = 0.45;
 
     @Override
     public void init() {
@@ -132,7 +133,7 @@ public class SwerveTeleOpRed extends OpMode {
 
         flywheelTPS = (7.27048 * Math.pow(10, -8)) * Math.pow(distance, 2) + 0.0259069 * distance + 962.92974;
 
-        flywheelTPS = Math.min(1600, Math.max(900, flywheelTPS * .96));
+        flywheelTPS = Math.min(1600, Math.max(900, flywheelTPS * .98));
 
         if (!flywheel.isPreSpooling && autoShoot) {
             flywheel.setTargetVelocity(flywheelTPS);
@@ -187,7 +188,11 @@ public class SwerveTeleOpRed extends OpMode {
 
         LLResult llresult = limelight.getLatestResult();
 
-        double turretTargetAngle = 0.445;
+        if (currentGamepad1.left_bumper && previousGamepad1.left_bumper) {
+            currentLock = (currentLock < 0.5) ? 0.88 : 0.45;
+        }
+
+        double turretTargetAngle = currentLock;
 
         if (!turretLock) {
             turretTargetAngle = turret.calculateTargetAngleRed(robotX, robotY, robotHeading);
@@ -222,6 +227,7 @@ public class SwerveTeleOpRed extends OpMode {
         }
 
         if (currentGamepad1.circle && !previousGamepad1.circle) {
+            gamepad1.rumble(500);
             flywheelRequested = false;
             autoShoot = false;
             transfer.stop();
@@ -229,7 +235,7 @@ public class SwerveTeleOpRed extends OpMode {
         }
 
         if (currentGamepad1.dpad_up && !previousGamepad1.dpad_up) {
-            odo.setPosition(new Pose2D(DistanceUnit.INCH, 13.3, -4.08, DEGREES, -59.0));
+            odo.setPosition(new Pose2D(DistanceUnit.INCH, -5, 12, DEGREES, -45));
             try {
                 Thread.sleep(250);
             } catch (InterruptedException e) {

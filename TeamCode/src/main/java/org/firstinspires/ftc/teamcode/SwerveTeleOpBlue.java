@@ -61,6 +61,7 @@ public class SwerveTeleOpBlue extends OpMode {
     boolean overrideLL = false;
     public double minimumRPM = 0;
     int lloffset = 0;
+    double currentLock = 0.45;
 
     @Override
     public void init() {
@@ -132,7 +133,7 @@ public class SwerveTeleOpBlue extends OpMode {
 
         flywheelTPS = (7.27048 * Math.pow(10, -8)) * Math.pow(distance, 2) + 0.0259069 * distance + 962.92974;
 
-        flywheelTPS = Math.min(1600, Math.max(900, flywheelTPS * .97));
+        flywheelTPS = Math.min(1600, Math.max(900, flywheelTPS * .98));
 
         if (!flywheel.isPreSpooling && autoShoot) {
             flywheel.setTargetVelocity(flywheelTPS);
@@ -187,7 +188,11 @@ public class SwerveTeleOpBlue extends OpMode {
 
         LLResult llresult = limelight.getLatestResult();
 
-        double turretTargetAngle = 0.445;
+        if (currentGamepad1.left_bumper && previousGamepad1.left_bumper) {
+            currentLock = (currentLock == 0.45) ? 0.88 : 0.45;
+        }
+
+        double turretTargetAngle = currentLock;
 
         if (!turretLock) {
             turretTargetAngle = turret.calculateTargetAngleBlue(robotX, robotY, robotHeading);
@@ -222,6 +227,7 @@ public class SwerveTeleOpBlue extends OpMode {
         }
 
         if (currentGamepad1.circle && !previousGamepad1.circle) {
+            gamepad1.rumble(500);
             flywheelRequested = false;
             autoShoot = false;
             transfer.stop();

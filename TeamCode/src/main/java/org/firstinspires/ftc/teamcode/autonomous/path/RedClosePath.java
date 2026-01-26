@@ -13,7 +13,7 @@ public class RedClosePath {
                 // ===== DIAGONAL =====
                 .action(a::triangle)
                 .action(a::square)
-                .move(43, -23, true)
+                .move(41.5, -23, true)
                 .action(a::cross)
 
                 // ===== WAIT + SHOOT =====
@@ -53,7 +53,7 @@ public class RedClosePath {
                 .turnStraight()
 
                 // ===== STRAFE TO 3RD =====
-                .move(56, 10, true)
+                .move(54, 10, true)
                 .move(0, 37)
                 .action(a::triangle)
                 .move(0, -20, true)

@@ -13,7 +13,7 @@ public class Transfer {
     }
 
     public void stop() {
-        transfer.setPower(0.2);
+        transfer.setPower(0.3);
     }
 
     public void start() {

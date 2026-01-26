@@ -2,7 +2,7 @@ package org.firstinspires.ftc.teamcode.autonomous.path;
 
 import org.firstinspires.ftc.teamcode.autonomous.RedCloseAuto;
 import org.firstinspires.ftc.teamcode.autonomous.RedFarAuto;
-import org.firstinspires.ftc.teamcode.autonomous.builder.Path;
+import org.firstinspires.ftc.teamcode. autonomous.builder.Path;
 import org.firstinspires.ftc.teamcode.autonomous.builder.RedPathBuilder;
 
 public class RedFarPath {
@@ -20,29 +20,27 @@ public class RedFarPath {
                 .action(a::circle)
                 .turnStraight()
 
-                .move(-27.5, 5, true)
-                .move(0, 39)
+                .move(3, 43)
+                .turnStraight()
                 .waitSec(1.5)
-                .move(20, -40, true)
-
-                .action(a::cross)
-
-                // ===== WAIT + SHOOT =====
-                .waitSec(3)
-                .action(a::circle)
-                .turnStraight()
-
-                .move(7, 40)
-                .move(-10, -20)
-                .move(5, 25)
-                .move(-10, -37)
+                .move(0, -25)
 
                 .action(a::cross)
                 .waitSec(3)
                 .action(a::circle)
                 .turnStraight()
 
-                .move(-10, 20)
+                .move(3, 42)
+                .turnStraight()
+                .waitSec(1.5)
+                .move(0, -25)
+
+                .action(a::cross)
+                .waitSec(3)
+                .action(a::circle)
+                .turnStraight()
+
+                .move(3, 20)
 
                 .build();
     }

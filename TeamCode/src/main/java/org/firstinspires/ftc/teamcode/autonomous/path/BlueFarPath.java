@@ -34,17 +34,17 @@ public class BlueFarPath {
                 .action(a::circle)
                 .turnStraight()
 
-                .move(-12, 38)
+                .move(-12, 46)
                 .move(10, -20)
                 .move(-7, 25)
-                .move(7, -37)
+                .move(3, -30)
 
                 .action(a::cross)
                 .waitSec(3)
                 .action(a::circle)
                 .turnStraight()
 
-                .move(10, 20)
+                .move(-3, 20)
 
                 .build();
     }

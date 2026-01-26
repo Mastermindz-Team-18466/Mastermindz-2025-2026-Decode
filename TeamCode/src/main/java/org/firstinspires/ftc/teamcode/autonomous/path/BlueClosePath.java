@@ -29,7 +29,7 @@ public class BlueClosePath {
                 .action(a::triangle)
 
                 // ===== BACKWARD =====
-                .move(0, -37)
+                .move(0, -30)
                 .action(a::cross)
 
                 // ===== WAIT + SHOOT =====
@@ -38,7 +38,7 @@ public class BlueClosePath {
                 .turnStraight()
 
                 // ===== STRAFE TO 2ND =====
-                .move(-34, 8, true)
+                .move(-33, 3, true)
                 .move(0, 41)
                 .waitSec(0.5)
                 .action(a::triangle)
@@ -56,7 +56,7 @@ public class BlueClosePath {
 
                 // ===== STRAFE TO 3RD =====
                 .move(-60, 10, true)
-                .move(0, 37)
+                .move(0, 40)
                 .action(a::triangle)
                 .move(0, -20, true)
                 .move(55, -19, true)
