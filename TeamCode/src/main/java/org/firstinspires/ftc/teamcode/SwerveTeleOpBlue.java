@@ -62,6 +62,7 @@ public class SwerveTeleOpBlue extends OpMode {
     public double minimumRPM = 0;
     int lloffset = 0;
     double currentLock = 0.45;
+    public static double stopSpeed = 0;
 
     @Override
     public void init() {
@@ -71,7 +72,7 @@ public class SwerveTeleOpBlue extends OpMode {
         flywheel.reset();
 
         intake = new Intake(hardwareMap);
-        transfer = new Transfer(hardwareMap);
+        transfer = new Transfer(hardwareMap, stopSpeed);
         hood = new Hood(hardwareMap);
 
         limelight = hardwareMap.get(Limelight3A.class,("Lemonlight"));
@@ -219,10 +220,10 @@ public class SwerveTeleOpBlue extends OpMode {
                 transfer.start();
                 shotOnce = true;
             } else {
-                transfer.stop();
+                transfer.stop(stopSpeed);
             }
         } else {
-            transfer.stop();
+            transfer.stop(stopSpeed);
             turretAutoEnabled = false;
         }
 
@@ -230,8 +231,9 @@ public class SwerveTeleOpBlue extends OpMode {
             gamepad1.rumble(500);
             flywheelRequested = false;
             autoShoot = false;
-            transfer.stop();
+            transfer.stop(stopSpeed);
             turretAutoEnabled = false;
+            shotOnce = false;
         }
 
         if (currentGamepad1.dpad_up && !previousGamepad1.dpad_up) {

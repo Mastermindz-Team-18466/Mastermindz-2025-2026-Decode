@@ -16,8 +16,8 @@ public class SwerveDrivetrain {
     /* ======================== CONSTANTS ======================== */
 
     // Geometry
-    private static final double TRACK_WIDTH = 13.7;
-    private static final double WHEEL_BASE  = 13.7;
+    private static final double TRACK_WIDTH = 13.904;
+    private static final double WHEEL_BASE  = 11.527;
     private static final double R = Math.hypot(TRACK_WIDTH, WHEEL_BASE);
 
     // Servo calibration
@@ -38,7 +38,7 @@ public class SwerveDrivetrain {
     private static final double MOTOR_MIN = 0.45;
     private static final long   STEER_DELAY_MS = 500 * 3/4;
     private static final double MAX_SERVO_JUMP = 0.3;
-    private static final double ROT_LOCK_ANGLE = Math.toRadians(45);
+    public static double ROT_LOCK_ANGLE = 0.88;
 
     // PID (Dashboard tunable)
     public static double kP = 1;
