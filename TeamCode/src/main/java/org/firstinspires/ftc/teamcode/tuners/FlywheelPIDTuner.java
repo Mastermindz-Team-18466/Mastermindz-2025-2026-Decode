@@ -12,7 +12,6 @@ import org.firstinspires.ftc.teamcode.subsystems.Flywheel;
 
 @Config
 @TeleOp(name = "Flywheel PID Tuner", group = "Tuning")
-@Disabled
 public class FlywheelPIDTuner extends LinearOpMode {
 
     public static double TARGET_VELOCITY = 1500; // ticks/sec

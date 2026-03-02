@@ -7,6 +7,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
@@ -23,9 +24,9 @@ public class SwerveDrivetrain {
     // Servo calibration
     private static final double[] SERVO_CENTER = {
             0.49, // FL
-            0.5, // FR
-            0.375, // BL
-            0.36  // BR
+            0.55, // FR
+            0.51, // BL
+            0.45  // BR
     };
     private static final double DEG_TO_SERVO = 0.287 / 90.0;
 
@@ -35,10 +36,10 @@ public class SwerveDrivetrain {
     private static final double DRIVE_EPS  = 0.02;
 
     // Drive behavior
-    private static final double MOTOR_MIN = 0.45;
+    private static final double MOTOR_MIN = 0.2;
     private static final long   STEER_DELAY_MS = 500 * 3/4;
     private static final double MAX_SERVO_JUMP = 0.3;
-    public static double ROT_LOCK_ANGLE = 0.88;
+    public static double ROT_LOCK_ANGLE = 0.698;
 
     // PID (Dashboard tunable)
     public static double kP = 1;
@@ -50,6 +51,8 @@ public class SwerveDrivetrain {
 
     private final DcMotorEx[] drives = new DcMotorEx[4];
     private final Servo[] steers     = new Servo[4];
+    private final VoltageSensor voltageSensor;
+    private static final double MAX_VOLTAGE = 13.0;
 
     /* ======================== STATE ======================== */
 
@@ -86,9 +89,10 @@ public class SwerveDrivetrain {
         steers[1] = hardwareMap.get(Servo.class, "frSteer");
         steers[2] = hardwareMap.get(Servo.class, "blSteer");
         steers[3] = hardwareMap.get(Servo.class, "brSteer");
-
-        drives[3].setDirection(DcMotorSimple.Direction.REVERSE);
+        
+        drives[2].setDirection(DcMotorSimple.Direction.REVERSE);
         drives[0].setDirection(DcMotorSimple.Direction.REVERSE);
+        drives[1].setDirection(DcMotorSimple.Direction.REVERSE);
 
         for (DcMotorEx drive : drives) {
             drive.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
@@ -101,15 +105,22 @@ public class SwerveDrivetrain {
         }
 
         lastTime = System.currentTimeMillis() / 1000.0;
+
+        voltageSensor = hardwareMap.voltageSensor.iterator().next();
     }
 
     /* ======================== DRIVE LOOP ======================== */
 
-    public void drive(double xIn, double yIn, double rx, boolean stop) {
+    public void drive(double xIn, double yIn, double rx, boolean stop, double trig) {
 
         double now = System.currentTimeMillis() / 1000.0;
         double dt = now - lastTime;
         lastTime = now;
+
+        double speedMult = 1;
+        if (trig > 0.5) {
+            speedMult = 0.5;
+        }
 
         boolean driveEnabled =
                 Math.abs(xIn) > DRIVE_EPS ||
@@ -210,7 +221,7 @@ public class SwerveDrivetrain {
             double speed = Math.hypot(totalx, totaly);
             double angle = Math.atan2(totaly, totalx);
 
-            speeds[i] = speed;
+            speeds[i] = speed * speedMult;
             angles[i] = angle;
         }
 
@@ -259,13 +270,22 @@ public class SwerveDrivetrain {
                 delaying = true;
             }
 
-            if (!gamepad1.right_bumper &&
+            if (!(gamepad1.right_trigger > 0.5) &&
                     driveEnabled &&
                     System.currentTimeMillis() - delayStartMs > STEER_DELAY_MS && !stop) {
 
-                drives[i].setPower(speed * scaledPower + (speed >= 0 ? 1 : -1) * MOTOR_MIN);
-                delaying = false;
+                double rawPower =
+                        speed * scaledPower + (speed >= 0 ? 1 : -1) * MOTOR_MIN;
 
+                double batteryVoltage = voltageSensor.getVoltage();
+                double requestedVolts = rawPower * batteryVoltage;
+
+                requestedVolts = Math.max(-MAX_VOLTAGE, Math.min(MAX_VOLTAGE, requestedVolts));
+
+                double finalPower = requestedVolts / batteryVoltage;
+
+                drives[i].setPower(clamp(finalPower, -1, 1));
+                delaying = false;
             } else {
                 drives[i].setPower(0);
             }

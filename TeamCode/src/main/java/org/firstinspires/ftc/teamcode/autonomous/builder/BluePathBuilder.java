@@ -59,8 +59,8 @@ public class BluePathBuilder {
         return this;
     }
 
-    public BluePathBuilder turnStraight() {
-        path.add(auto::turnToStraight);
+    public BluePathBuilder turnStraight(double kP) {
+        path.add(() -> auto.turnToStraight(kP));
         return this;
     }
 

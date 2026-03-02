@@ -3,6 +3,9 @@ package org.firstinspires.ftc.teamcode.subsystems;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
 
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
+
 public class TurretController {
     private final Servo turretLeft;
     private final Servo turretRight;
@@ -39,22 +42,32 @@ public class TurretController {
     }
 
     public void setPosition(double p) {
-        turretLeft.setPosition(clamp(p, 0.05, 0.95));
-        turretRight.setPosition(clamp(p, 0.05, 0.95));
+        turretLeft.setPosition(clamp(p, 0.1, 0.9));
+        turretRight.setPosition(clamp(p, 0.1, 0.9));
         position = turretLeft.getPosition();
     }
 
     public void changePositionBy(double p) {
-        turretLeft.setPosition(clamp(turretLeft.getPosition() + p, 0.05, 0.95));
-        turretRight.setPosition(clamp(turretRight.getPosition() + p, 0.05, 0.95));
+        turretLeft.setPosition(clamp(turretLeft.getPosition() + p, 0.1, 0.9));
+        turretRight.setPosition(clamp(turretRight.getPosition() + p, 0.1, 0.9));
         position = turretLeft.getPosition();
     }
 
-    public double calculateTargetAngleRed(double robotX, double robotY, double robotHeading) {
+    public double calculateTargetAngleRed(double robotX, double robotY, double robotHeading, Pose2D robotVelocity) {
         double dx = -robotX;
         double dy = -robotY;
 
-        double fieldAngleDeg = Math.toDegrees(Math.atan2(dy, dx));
+        double distance = Math.hypot(dx, dy);
+
+        double time = 0.1;
+
+        double vx = robotVelocity.getX(DistanceUnit.INCH);
+        double vy = robotVelocity.getY(DistanceUnit.INCH);
+
+        double compensatedX = dx - vx * time;
+        double compensatedY = dy - vy * time;
+
+        double fieldAngleDeg = Math.toDegrees(Math.atan2(compensatedY, compensatedX));
 
         double targetTurretAngle = fieldAngleDeg - robotHeading;
 
@@ -64,11 +77,21 @@ public class TurretController {
         return targetTurretAngle;
     }
 
-    public double calculateTargetAngleBlue(double robotX, double robotY, double robotHeading) {
+    public double calculateTargetAngleBlue(double robotX, double robotY, double robotHeading, Pose2D robotVelocity) {
         double dx = -robotX;
         double dy = 112 - robotY;
 
-        double fieldAngleDeg = Math.toDegrees(Math.atan2(dy, dx));
+        double distance = Math.hypot(dx, dy);
+
+        double time = 0.1;
+
+        double vx = robotVelocity.getX(DistanceUnit.INCH);
+        double vy = robotVelocity.getY(DistanceUnit.INCH);
+
+        double compensatedX = dx - vx * time;
+        double compensatedY = dy - vy * time;
+
+        double fieldAngleDeg = Math.toDegrees(Math.atan2(compensatedY, compensatedX));
 
         double targetTurretAngle = fieldAngleDeg - robotHeading;
 

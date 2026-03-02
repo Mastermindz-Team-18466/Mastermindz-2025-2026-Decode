@@ -19,7 +19,7 @@ public class BlueFarAuto extends BlueBaseAuto {
     public void init() {
         odo = new PinpointWrapper(
                 hardwareMap,
-                new Pose2D(DistanceUnit.INCH, -112, 112 - 50, AngleUnit.DEGREES, 90)
+                new Pose2D(DistanceUnit.INCH, -127, 97, AngleUnit.DEGREES, 90)
         );
 
         turretOffset = 2;

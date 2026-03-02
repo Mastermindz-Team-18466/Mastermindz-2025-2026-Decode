@@ -5,13 +5,14 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
+import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 
 public class Flywheel {
     private final DcMotorEx topShooter;
     private final DcMotorEx bottomShooter;
     private boolean shouldBeSpinning = false;
-    private static final double MAX_VOLTAGE = 12.0;
+    private static final double MAX_VOLTAGE = 10.0;
     private final ElapsedTime timer = new ElapsedTime();
     private double kS;
     private double kV;
@@ -92,9 +93,7 @@ public class Flywheel {
         previousNanos = timer.nanoseconds();
     }
 
-    public double getVelocity() {
-        return bottomShooter.getVelocity();
-    }
+    public double getVelocity() { return -topShooter.getVelocity(); }
 
     public void setPower(double power) {
         topShooter.setPower(power);
@@ -152,7 +151,25 @@ public class Flywheel {
 
         lastVelocity = getVelocity();
 
-        return error < 60 && accel < 15;
+        return error < 80 && accel < 50;
+    }
+
+    public boolean isReadyToShoot(double tps) {
+        double error = Math.abs(getVelocity() - tps);
+        double accel = Math.abs(getVelocity() - lastVelocity);
+
+        lastVelocity = getVelocity();
+
+        return error < 80 && accel < 50;
+    }
+
+    public boolean isReadyToShootSlow(double tps) {
+        double error = Math.abs(getVelocity() - tps);
+        double accel = Math.abs(getVelocity() - lastVelocity);
+
+        lastVelocity = getVelocity();
+
+        return error < 150;
     }
 
     public double getCurrent(CurrentUnit currentUnit) {

@@ -9,49 +9,74 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.hardware.Servo;
 
+import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
+
 @TeleOp(name = "Servo Test", group = "Concept")
 @Config
 public class ServoTest extends OpMode {
+
     private DcMotorEx swerve_motor;
     private Servo swerve;
+
     Gamepad currentGamepad1 = new Gamepad();
     Gamepad previousGamepad1 = new Gamepad();
-    public static String servoName = "brSteer";
-    public static String motorName = "brDrive";
+    public static String[] servoList = {"brSteer", "blSteer", "frSteer", "flSteer"};
+    public static String[] motorList = {"brDrive", "blDrive", "frDrive", "flDrive"};
+
+    private int currentIndex = 0;
+
     public static double servoTarget = 0;
     public static double motorTarget = 0;
 
     @Override
     public void init() {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
+        loadHardware();
+    }
 
-        swerve_motor = hardwareMap.get(DcMotorEx.class, motorName);
-        swerve = hardwareMap.get(Servo.class, servoName);
+    private void loadHardware() {
+        swerve_motor = hardwareMap.get(DcMotorEx.class, motorList[currentIndex]);
+        swerve = hardwareMap.get(Servo.class, servoList[currentIndex]);
     }
 
     @Override
     public void loop() {
-        // Copy gamepad states
+
         previousGamepad1.copy(currentGamepad1);
         currentGamepad1.copy(gamepad1);
 
-        // Rising-edge detection for dpad
+        if (currentGamepad1.right_bumper && !previousGamepad1.right_bumper) {
+            currentIndex++;
+            if (currentIndex >= servoList.length) currentIndex = 0;
+            loadHardware();
+        }
+
+        if (currentGamepad1.left_bumper && !previousGamepad1.left_bumper) {
+            currentIndex--;
+            if (currentIndex < 0) currentIndex = servoList.length - 1;
+            loadHardware();
+        }
+
         if (currentGamepad1.dpad_up && !previousGamepad1.dpad_up) {
-            servoTarget += 0.05;
+            servoTarget += 0.01;
         }
 
         if (currentGamepad1.dpad_down && !previousGamepad1.dpad_down) {
-            servoTarget -= 0.05;
+            servoTarget -= 0.01;
         }
 
-        // Clamp servo range
         servoTarget = Math.max(0.0, Math.min(1.0, servoTarget));
 
-        // Apply outputs
         swerve.setPosition(servoTarget);
         swerve_motor.setPower(motorTarget);
 
+        telemetry.addData("Selected Index", currentIndex);
+        telemetry.addData("Servo", servoList[currentIndex]);
+        telemetry.addData("Motor", motorList[currentIndex]);
         telemetry.addData("Servo Target", servoTarget);
+        telemetry.addData("Motor Target", motorTarget);
+        telemetry.addData("Motor Current", swerve_motor.getCurrent(CurrentUnit.AMPS));
+        telemetry.addData("Motor RPM", swerve_motor.getVelocity() / 28 * 60);
         telemetry.update();
     }
 }

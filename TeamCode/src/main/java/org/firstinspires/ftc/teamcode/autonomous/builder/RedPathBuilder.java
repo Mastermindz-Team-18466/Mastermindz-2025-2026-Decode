@@ -60,8 +60,13 @@ public class RedPathBuilder {
         return this;
     }
 
-    public RedPathBuilder turnStraight() {
-        path.add(auto::turnToStraight);
+    public RedPathBuilder carTurn(double seconds) {
+        path.add(() -> auto.carTurn(seconds));
+        return this;
+    }
+
+    public RedPathBuilder turnStraight(double kP) {
+        path.add(() -> auto.turnToStraight(kP));
         return this;
     }
 
@@ -75,5 +80,10 @@ public class RedPathBuilder {
 
     public Path build() {
         return path;
+    }
+
+    public RedPathBuilder turnTo180() {
+        path.add(auto::turnTo180);
+        return this;
     }
 }

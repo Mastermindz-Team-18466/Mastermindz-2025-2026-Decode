@@ -23,4 +23,5 @@ public class Intake {
     public void start() {
         intake.setPower(-1);
     }
+    public void reverse() { intake.setPower(1); }
 }

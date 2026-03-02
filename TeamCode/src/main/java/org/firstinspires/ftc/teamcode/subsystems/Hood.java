@@ -5,11 +5,11 @@ import com.qualcomm.robotcore.hardware.Servo;
 
 public class Hood {
     private final Servo hood;
-    private double position = 0.09;
+    private double position = 0.25;
 
     public Hood(HardwareMap hardwareMap) {
         hood = hardwareMap.get(Servo.class, "hood");
-        hood.setPosition(0.09);
+        hood.setPosition(0.25);
     }
 
     public double getPosition() {
@@ -21,11 +21,11 @@ public class Hood {
     }
 
     public void setPosition(double p) {
-        hood.setPosition(clamp(p, 0, 0.09));
-        position = clamp(p, 0, 0.09);
+        hood.setPosition(clamp(p, 0.25, 0.6));
+        position = clamp(p, 0.25, 0.6);
     }
 
     public void changePositionBy(double p) {
-        hood.setPosition(clamp(hood.getPosition() + p, 0, 0.09));
+        hood.setPosition(clamp(hood.getPosition() + p, 0.25, 0.6));
     }
 }

@@ -13,36 +13,37 @@ public class BlueFarPath {
 
         return new BluePathBuilder(a)
                 .action(a::square)
-                .action(a::triangle)
+                .waitSec(3)
 
-                .move(10, 3, true)
+                .move(10, 3)
 
+                .action(a::cross)
+                .waitSec( 3)
+                .action(a::circle)
+
+                .move(20,  10)
+                .move(0, 35)
+                .move(0, -25)
+                .waitSec(0.5)
+                .move(-20, -10)
                 .action(a::cross)
                 .waitSec(3)
                 .action(a::circle)
-                .turnStraight()
 
-                .move(27.5, 5, true)
-                .move(0, 39)
-                .waitSec(1.5)
-                .move(-20, -40, true)
 
+                .move(-3, 45)
+                .waitSec(0.5)
+                .move(3, -40)
                 .action(a::cross)
-
-                // ===== WAIT + SHOOT =====
-                .waitSec(3)
+                .waitSec(2)
                 .action(a::circle)
-                .turnStraight()
 
-                .move(-12, 46)
-                .move(10, -20)
-                .move(-7, 25)
-                .move(3, -30)
-
+                .move(-3, 45)
+                .waitSec(0.5)
+                .move(3, -40)
                 .action(a::cross)
-                .waitSec(3)
+                .waitSec(2)
                 .action(a::circle)
-                .turnStraight()
 
                 .move(-3, 20)
 

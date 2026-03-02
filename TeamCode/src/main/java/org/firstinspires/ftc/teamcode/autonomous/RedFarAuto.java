@@ -17,12 +17,8 @@ public class RedFarAuto extends RedBaseAuto {
     public void init() {
         odo = new PinpointWrapper(
                 hardwareMap,
-                new Pose2D(DistanceUnit.INCH, -112, 50, AngleUnit.DEGREES, -90)
+                new Pose2D(DistanceUnit.INCH, -126, 37, AngleUnit.DEGREES, -90)
         );
-
-        turretOffset = -2;
-
-        flywheelTPS = 1300;
 
         super.init();
         setRobotCentricTargetInit(-10, 3);
@@ -35,7 +31,5 @@ public class RedFarAuto extends RedBaseAuto {
     public void loop() {
         super.loop();
         path.update();
-
-        hood.setPosition(0.04);
     }
 }

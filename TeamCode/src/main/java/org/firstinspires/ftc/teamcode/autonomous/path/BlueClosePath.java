@@ -19,7 +19,7 @@ public class BlueClosePath {
                 .action(a::cross)
 
                 // ===== WAIT + SHOOT =====
-                .turnStraight()
+                .turnStraight(0.02)
                 .waitSec(1.2)
                 .action(a::circle)
 
@@ -35,7 +35,7 @@ public class BlueClosePath {
                 // ===== WAIT + SHOOT =====
                 .waitSec(1.2)
                 .action(a::circle)
-                .turnStraight()
+                .turnStraight(0.02)
 
                 // ===== STRAFE TO 2ND =====
                 .move(-33, 3, true)
@@ -52,7 +52,7 @@ public class BlueClosePath {
                 // ===== WAIT + SHOOT =====
                 .waitSec(1.2)
                 .action(a::circle)
-                .turnStraight()
+                .turnStraight(0.02)
 
                 // ===== STRAFE TO 3RD =====
                 .move(-60, 10, true)
@@ -66,7 +66,7 @@ public class BlueClosePath {
                 // ===== FINAL WAIT =====
                 .waitSec(1.2)
                 .action(a::circle)
-                .turnStraight()
+                .turnStraight(0.02)
 
                 // ===== DONE =====
                 .action(a::square)
